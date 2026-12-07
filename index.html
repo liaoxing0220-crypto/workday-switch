@@ -1,0 +1,2130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WORKDAY SWITCH · 打工人的一天</title>
+  <style>
+    :root {
+      --bg-page: #f0ece4;
+      --text-primary: #1c1e24;
+      --text-secondary: #686b74;
+      --text-muted: #989ba4;
+      --hairline: rgba(28, 30, 36, 0.11);
+      --chassis-bg: rgba(28, 30, 36, 0.05);
+      --chassis-border: rgba(28, 30, 36, 0.09);
+      --chassis-shadow: 0 18px 38px -22px rgba(18, 20, 26, 0.24);
+      --accent: #d97538;
+      --mono-font: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+      --sans-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      min-height: 100%;
+      font-family: var(--sans-font);
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      transition: background-color 0.22s linear, color 0.22s linear;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 28px 20px 36px;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 2px;
+    }
+
+    .header-left {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .title {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      line-height: 1.25;
+      color: var(--text-primary);
+    }
+
+    .story-caption {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .clock-readout {
+      font-family: var(--mono-font);
+      font-size: 28px;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+      opacity: 0.92;
+    }
+
+    .stage-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .capsule-chassis {
+      width: 100%;
+      padding: 6px;
+      border-radius: 999px;
+      background: var(--chassis-bg);
+      border: 1px solid var(--chassis-border);
+      box-shadow: var(--chassis-shadow);
+      transition: background-color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
+    .capsule-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3.35 / 1;
+      min-height: 112px;
+      max-height: 162px;
+      border-radius: 999px;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      background: #14171f;
+      box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.36);
+    }
+
+    .capsule-viewport::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .capsule-viewport.is-dragging { cursor: grabbing; }
+
+    #glCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .orb-time-tag {
+      position: absolute;
+      bottom: 7px;
+      transform: translateX(-50%);
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(14, 16, 22, 0.68);
+      color: rgba(255, 255, 255, 0.92);
+      font-family: var(--mono-font);
+      font-size: 9.5px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      white-space: nowrap;
+      z-index: 3;
+      transition: opacity 0.12s linear;
+    }
+
+    .anchors-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .anchor-btn {
+      appearance: none;
+      position: relative;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 6px 2px 10px;
+      font-family: var(--sans-font);
+      font-size: 12px;
+      font-weight: 450;
+      cursor: pointer;
+      transition: color 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .anchor-btn::after {
+      content: "";
+      position: absolute;
+      left: 22%;
+      right: 22%;
+      bottom: -1px;
+      height: 1.5px;
+      background: var(--text-primary);
+      transform: scaleX(0);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .anchor-btn:hover { color: var(--text-primary); }
+    .anchor-btn.is-active { color: var(--text-primary); font-weight: 600; }
+    .anchor-btn.is-active::after { transform: scaleX(1); }
+
+    .anchor-btn .a-time {
+      font-family: var(--mono-font);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.72;
+    }
+
+    .utility-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 2px 2px 0;
+    }
+
+    .music-toggle {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--sans-font);
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 0;
+      transition: color 0.2s ease;
+    }
+
+    .music-toggle:hover, .music-toggle.is-on { color: var(--text-primary); }
+
+    .eq-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+      opacity: 0.35;
+      transition: opacity 0.25s ease;
+    }
+
+    .eq-bars.is-playing { opacity: 0.95; }
+
+    .eq-bar {
+      width: 1.8px;
+      border-radius: 1px;
+      background: currentColor;
+      height: 3px;
+      transition: height 0.1s ease;
+    }
+
+    .actions-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .text-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--sans-font);
+      font-size: 12px;
+      cursor: pointer;
+      padding: 4px 0;
+      position: relative;
+      transition: color 0.2s ease;
+    }
+
+    .text-btn:hover { color: var(--text-primary); }
+    .text-btn.is-active { color: var(--text-primary); font-weight: 550; }
+    .text-btn.is-active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background: currentColor;
+      opacity: 0.55;
+    }
+
+    @media (max-width: 520px) {
+      body { padding: 20px 14px 28px; }
+      .app-shell { gap: 18px; }
+      .title { font-size: 16.5px; }
+      .clock-readout { font-size: 24px; }
+      .anchor-btn { font-size: 11px; }
+      .actions-group { gap: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="header">
+      <div class="header-left">
+        <h1 class="title">打工人的一天</h1>
+        <p class="story-caption" id="storyCaption">公寓晨光 · 赖床中，再睡 5 分钟</p>
+      </div>
+      <div class="clock-readout" id="timeDisplay">07:00</div>
+    </header>
+
+    <section class="stage-wrap" aria-label="24小时像素时间滑块">
+      <div class="capsule-chassis">
+        <div class="capsule-viewport" id="capsuleViewport" role="slider" aria-label="时间轴滑块" aria-valuemin="0" aria-valuemax="1440" aria-valuenow="0" tabindex="0">
+          <canvas id="glCanvas"></canvas>
+          <div class="orb-time-tag" id="orbTimeTag">07:00</div>
+        </div>
+      </div>
+
+      <nav class="anchors-row" aria-label="时间锚点切换">
+        <button class="anchor-btn is-active" data-t="0.02"><span class="a-time">07:00</span><span>早起</span></button>
+        <button class="anchor-btn" data-t="0.18"><span class="a-time">08:15</span><span>早地铁</span></button>
+        <button class="anchor-btn" data-t="0.36"><span class="a-time">09:30</span><span>办公</span></button>
+        <button class="anchor-btn" data-t="0.65"><span class="a-time">18:30</span><span>晚地铁</span></button>
+        <button class="anchor-btn" data-t="0.80"><span class="a-time">20:30</span><span>归家</span></button>
+      </nav>
+    </section>
+
+    <div class="utility-bar">
+      <button class="music-toggle" id="soundToggleBtn" type="button">
+        <span class="eq-bars" id="eqBars" aria-hidden="true">
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+        </span>
+        <span id="audioDisplay">点击开启配乐</span>
+      </button>
+      <div class="actions-group">
+        <button class="text-btn is-active" id="loopToggleBtn" type="button">暂停</button>
+        <button class="text-btn" id="viewModeBtn" type="button">全景</button>
+        <button class="text-btn" id="resetBtn" type="button">重置</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const SEGMENTS = [
+        { tStart: 0.00, tEnd: 0.18, mStart: 7 * 60, mEnd: 8 * 60 + 15 },
+        { tStart: 0.18, tEnd: 0.36, mStart: 8 * 60 + 15, mEnd: 9 * 60 + 30 },
+        { tStart: 0.36, tEnd: 0.65, mStart: 9 * 60 + 30, mEnd: 18 * 60 + 30 },
+        { tStart: 0.65, tEnd: 0.80, mStart: 18 * 60 + 30, mEnd: 20 * 60 + 30 },
+        { tStart: 0.80, tEnd: 1.00, mStart: 20 * 60 + 30, mEnd: 31 * 60 }
+      ];
+
+      const STORY_BEATS = [
+        { tMax: 0.055, scene: "公寓晨光", story: "赖床中，再睡 5 分钟", audio: "晨光与钢片琴", soundScene: 0 },
+        { tMax: 0.105, scene: "公寓晨光", story: "闹钟微鸣，起身伸懒腰", audio: "晨光与钢片琴", soundScene: 0 },
+        { tMax: 0.145, scene: "公寓晨光", story: "手冲咖啡续命", audio: "晨光与钢片琴", soundScene: 0 },
+        { tMax: 0.18,  scene: "公寓晨光", story: "整装出门", audio: "晨光与钢片琴", soundScene: 0 },
+        { tMax: 0.25,  scene: "早高峰地铁", story: "戴上降噪耳机", audio: "通勤都市电钢", soundScene: 1 },
+        { tMax: 0.32,  scene: "早高峰地铁", story: "穿行晨光高架", audio: "通勤都市电钢", soundScene: 1 },
+        { tMax: 0.36,  scene: "早高峰地铁", story: "即将到站", audio: "通勤都市电钢", soundScene: 1 },
+        { tMax: 0.45,  scene: "办公室", story: "小橘猫在桌边陪伴", audio: "午后 Lo-Fi", soundScene: 2 },
+        { tMax: 0.56,  scene: "午后工位", story: "专注敲击键盘", audio: "午后 Lo-Fi", soundScene: 2 },
+        { tMax: 0.65,  scene: "加班台灯", story: "暮色渐沉，台灯亮起", audio: "暮色爵士", soundScene: 3 },
+        { tMax: 0.73,  scene: "晚高峰地铁", story: "霓虹掠过车窗", audio: "归途夜色", soundScene: 4 },
+        { tMax: 0.80,  scene: "晚高峰地铁", story: "归家倒计时", audio: "归途夜色", soundScene: 4 },
+        { tMax: 0.84,  scene: "深夜公寓", story: "卸下背包", audio: "深夜柔音钢琴", soundScene: 5 },
+        { tMax: 0.895, scene: "深夜公寓", story: "暖灯沙发刷手机", audio: "深夜柔音钢琴", soundScene: 5 },
+        { tMax: 0.965, scene: "熄灯入睡", story: "星尘漂浮的梦境", audio: "梦境八音盒", soundScene: 6 },
+        { tMax: 1.01,  scene: "深眠破晓", story: "天色微亮，仍在梦乡", audio: "梦境八音盒", soundScene: 6 }
+      ];
+
+      function tToMinutes(t) {
+        const clamped = Math.max(0, Math.min(1, t));
+        for (const seg of SEGMENTS) {
+          if (clamped <= seg.tEnd || seg === SEGMENTS[SEGMENTS.length - 1]) {
+            const ratio = (clamped - seg.tStart) / (seg.tEnd - seg.tStart);
+            return seg.mStart + ratio * (seg.mEnd - seg.mStart);
+          }
+        }
+        return 7 * 60;
+      }
+
+      function formatTime(totalMin) {
+        const wrapped = ((Math.floor(totalMin) % 1440) + 1440) % 1440;
+        const hh = String(Math.floor(wrapped / 60)).padStart(2, "0");
+        const mm = String(wrapped % 60).padStart(2, "0");
+        return `${hh}:${mm}`;
+      }
+
+      function getStoryBeat(t) {
+        for (const beat of STORY_BEATS) {
+          if (t < beat.tMax) return beat;
+        }
+        return STORY_BEATS[STORY_BEATS.length - 1];
+      }
+
+      const THEME_KEYS = [
+        { t: 0.00, bg: [240, 236, 228], rad: [255, 202, 132, 0.26], ink: [28, 31, 38], sec: [98, 103, 115], card: [255, 254, 251, 0.72], border: [28, 31, 38, 0.11], acc: [229, 125, 59], muted: [198, 192, 182] },
+        { t: 0.26, bg: [233, 236, 241], rad: [142, 192, 255, 0.22], ink: [26, 31, 42], sec: [94, 102, 114], card: [252, 253, 255, 0.76], border: [26, 31, 42, 0.11], acc: [56, 134, 232], muted: [182, 190, 202] },
+        { t: 0.50, bg: [230, 234, 237], rad: [148, 208, 218, 0.20], ink: [27, 32, 40], sec: [92, 100, 112], card: [252, 254, 255, 0.76], border: [27, 32, 40, 0.11], acc: [42, 168, 162], muted: [180, 186, 194] },
+        { t: 0.61, bg: [48, 46, 58], rad: [245, 126, 82, 0.24], ink: [242, 243, 248], sec: [176, 180, 196], card: [34, 34, 46, 0.76], border: [255, 255, 255, 0.11], acc: [245, 126, 82], muted: [70, 68, 84] },
+        { t: 0.75, bg: [20, 23, 32], rad: [86, 128, 238, 0.22], ink: [236, 240, 249], sec: [150, 160, 182], card: [28, 32, 44, 0.78], border: [255, 255, 255, 0.10], acc: [108, 148, 252], muted: [44, 50, 64] },
+        { t: 0.90, bg: [13, 16, 24], rad: [132, 110, 248, 0.24], ink: [232, 236, 248], sec: [140, 150, 176], card: [20, 24, 36, 0.80], border: [255, 255, 255, 0.10], acc: [158, 134, 255], muted: [34, 38, 52] },
+        { t: 0.97, bg: [114, 108, 126], rad: [255, 168, 126, 0.28], ink: [246, 244, 248], sec: [216, 212, 224], card: [54, 52, 66, 0.68], border: [255, 255, 255, 0.16], acc: [255, 170, 114], muted: [112, 106, 122] },
+        { t: 1.00, bg: [240, 236, 228], rad: [255, 202, 132, 0.26], ink: [28, 31, 38], sec: [98, 103, 115], card: [255, 254, 251, 0.72], border: [28, 31, 38, 0.11], acc: [229, 125, 59], muted: [198, 192, 182] }
+      ];
+
+      function lerp(a, b, k) { return a + (b - a) * k; }
+      function lerpArr(a, b, k) { return a.map((v, i) => lerp(v, b[i], k)); }
+      function smoothstep01(k) { const c = Math.max(0, Math.min(1, k)); return c * c * (3 - 2 * c); }
+
+      function sampleTheme(t) {
+        for (let i = 0; i < THEME_KEYS.length - 1; i++) {
+          const A = THEME_KEYS[i];
+          const B = THEME_KEYS[i + 1];
+          if (t >= A.t && t <= B.t) {
+            const k = (t - A.t) / Math.max(0.0001, B.t - A.t);
+            const s = smoothstep01(k);
+            return {
+              bg: lerpArr(A.bg, B.bg, s),
+              rad: lerpArr(A.rad, B.rad, s),
+              ink: lerpArr(A.ink, B.ink, s),
+              sec: lerpArr(A.sec, B.sec, s),
+              card: lerpArr(A.card, B.card, s),
+              border: lerpArr(A.border, B.border, s),
+              acc: lerpArr(A.acc, B.acc, s),
+              muted: lerpArr(A.muted, B.muted, s)
+            };
+          }
+        }
+        return THEME_KEYS[0];
+      }
+
+      const PIX_W = 288;
+      const PIX_H = 80;
+      const offCanvas = document.createElement("canvas");
+      offCanvas.width = PIX_W;
+      offCanvas.height = PIX_H;
+      const ctx = offCanvas.getContext("2d", { alpha: false });
+      ctx.imageSmoothingEnabled = false;
+
+      function px(x, y, w, h, color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      }
+
+      function drawWallTexture(x, y, w, h, stripeCol, wainscotY, wainscotCol, trimCol) {
+        for (let sx = x + 4; sx < x + w; sx += 7) {
+          px(sx, y, 1, wainscotY - y, stripeCol);
+        }
+        px(x, wainscotY, w, h - (wainscotY - y), wainscotCol);
+        px(x, wainscotY, w, 1, trimCol);
+      }
+
+      function drawWoodFloor(x, y, w, h, baseCol, seamCol, highlightCol) {
+        px(x, y, w, h, baseCol);
+        px(x, y, w, 1, highlightCol);
+        for (let fy = y + 3; fy < y + h; fy += 3) {
+          px(x, fy, w, 1, seamCol);
+        }
+        for (let fx = x + 5; fx < x + w; fx += 12) {
+          px(fx, y + 1, 1, 2, seamCol);
+          px(fx + 6, y + 4, 1, 2, seamCol);
+          px(fx + 3, y + 7, 1, 2, seamCol);
+        }
+      }
+
+      function drawWallClock(cx, cy, mins, darkMode) {
+        px(cx - 3, cy - 3, 7, 7, darkMode ? "#3b3f54" : "#5c4538");
+        px(cx - 2, cy - 2, 5, 5, darkMode ? "#cfd6e8" : "#fffaf0");
+        px(cx, cy - 2, 1, 1, "#8d94a3");
+        px(cx + 2, cy, 1, 1, "#8d94a3");
+        px(cx, cy + 2, 1, 1, "#8d94a3");
+        px(cx - 2, cy, 1, 1, "#8d94a3");
+        const hourAng = ((mins / 60) % 12) / 12 * Math.PI * 2 - Math.PI / 2;
+        const minAng = (mins % 60) / 60 * Math.PI * 2 - Math.PI / 2;
+        px(cx, cy, 1, 1, "#1e2028");
+        px(cx + Math.round(Math.cos(hourAng)), cy + Math.round(Math.sin(hourAng)), 1, 1, "#1e2028");
+        px(cx + Math.round(Math.cos(minAng) * 1.8), cy + Math.round(Math.sin(minAng) * 1.8), 1, 1, "#e55b4d");
+      }
+
+      function drawBookshelf(x, y, darkMode) {
+        const wood = darkMode ? "#3b313a" : "#7c533c";
+        const back = darkMode ? "#231e29" : "#4e3427";
+        px(x, y, 13, 24, wood);
+        px(x + 1, y + 1, 11, 22, back);
+        px(x + 1, y + 8, 11, 1, wood);
+        px(x + 1, y + 15, 11, 1, wood);
+        const books1 = darkMode
+          ? ["#4c6a92", "#7a5368", "#4e7c6d", "#8a6d48"]
+          : ["#e06d53", "#4a90b8", "#e9b949", "#5c9e6e"];
+        books1.forEach((c, i) => px(x + 2 + i * 2, y + 3 + (i % 2), 2, 5 - (i % 2), c));
+        px(x + 2, y + 10, 2, 5, darkMode ? "#5c7a8a" : "#6ca6c1");
+        px(x + 4, y + 11, 2, 4, darkMode ? "#8a5a52" : "#d97757");
+        px(x + 8, y + 13, 2, 2, darkMode ? "#7a4d3e" : "#c76c4a");
+        px(x + 7, y + 11, 4, 2, darkMode ? "#3a6e4c" : "#4da662");
+        px(x + 2, y + 17, 4, 5, darkMode ? "#454a60" : "#b89c7d");
+        px(x + 7, y + 17, 4, 5, darkMode ? "#3d4c66" : "#6b8299");
+      }
+
+      function drawOrangeCat(x, y, timeSec, sleeping) {
+        const frame = Math.floor(timeSec * 6);
+        const breath = Math.sin(timeSec * 2.6) > 0.3 ? 1 : 0;
+        const blink = (frame % 22 === 0 || frame % 22 === 1);
+        const earTwitch = (frame % 19 === 0) ? 1 : 0;
+        const tailWag = Math.round(Math.sin(timeSec * 4.5));
+
+        if (sleeping) {
+          px(x, y + 2, 7, 3, "#e88b3d");
+          px(x + 1, y + 1 + (breath ? 0 : 1), 5, 2, "#f4a259");
+          px(x + 2, y + 2, 1, 1, "#c96a24");
+          px(x + 4, y + 2, 1, 1, "#c96a24");
+          px(x + 5, y + 2, 2, 1, "#fff1d6");
+          return;
+        }
+        px(x + 1, y + 2, 5, 4, "#e88b3d");
+        px(x + 2, y + 4, 3, 2, "#fff2dc");
+        px(x + 1, y + 3, 1, 1, "#c4621d");
+        px(x + 5, y + 3, 1, 1, "#c4621d");
+        const hy = y - 1;
+        px(x + 1, hy, 5, 3, "#f4a259");
+        px(x + 1, hy - 1 + earTwitch, 1, 1, "#e88b3d");
+        px(x + 5, hy - 1, 1, 1, "#e88b3d");
+        if (blink) {
+          px(x + 2, hy + 1, 1, 1, "#5c3416");
+          px(x + 4, hy + 1, 1, 1, "#5c3416");
+        } else {
+          px(x + 2, hy + 1, 1, 1, "#1e1b18");
+          px(x + 4, hy + 1, 1, 1, "#1e1b18");
+        }
+        px(x + 3, hy + 2, 1, 1, "#ff99a8");
+        px(x - 1, y + 4, 2, 1, "#e88b3d");
+        px(x - 2, y + 3 + tailWag, 1, 2, "#f4a259");
+      }
+
+      function drawHero(x, y, pose, timeSec, opts = {}) {
+        const {
+          hasBag = false,
+          screenLight = null,
+          headphones = false,
+          shirtCol = "#e57644",
+          shirtShade = "#bf582d"
+        } = opts;
+
+        const frame = Math.floor(timeSec * 7.2);
+        const breathY = Math.sin(timeSec * 2.8) > 0.35 ? -1 : 0;
+        const blink = (Math.floor(timeSec * 4) % 16 === 0);
+
+        if (pose === "sleep") {
+          const qBreath = Math.sin(timeSec * 2.2) > 0.2 ? -1 : 0;
+          px(x - 7, y + 7 + qBreath, 14, 5 - qBreath, "#466391");
+          px(x - 6, y + 7 + qBreath, 12, 1, "#6b88b8");
+          px(x - 2, y + 9, 6, 1, "#354d73");
+          px(x + 4, y + 5, 5, 4, "#f4caa6");
+          px(x + 5, y + 4, 5, 2, "#242836");
+          px(x + 8, y + 5, 2, 3, "#242836");
+          px(x + 5, y + 7, 2, 1, "#5c4337");
+          const zStep = Math.floor(timeSec * 2.2) % 7;
+          px(x + 6, y + 1 - zStep, 2, 1, "rgba(186, 214, 255, 0.88)");
+          px(x + 8, y - 2 - ((zStep + 3) % 7), 1, 1, "rgba(165, 180, 252, 0.68)");
+          return;
+        }
+
+        if (pose === "situp") {
+          const armUp = Math.sin(timeSec * 3.8) > 0 ? -1 : 0;
+          px(x - 4, y + 12, 10, 4, "#466391");
+          px(x + 1, y + 6, 6, 7, "#8fa8d4");
+          px(x + 1, y + 6, 2, 7, "#6e87b5");
+          px(x + 0, y + 2 + armUp, 2, 5, "#8fa8d4");
+          px(x + 0, y + 1 + armUp, 2, 1, "#f4caa6");
+          px(x + 6, y + 2 + armUp, 2, 5, "#8fa8d4");
+          px(x + 6, y + 1 + armUp, 2, 1, "#f4caa6");
+          px(x + 1, y + 0, 6, 6, "#f4caa6");
+          px(x + 1, y - 1, 6, 2, "#222634");
+          px(x + 0, y + 0, 2, 4, "#222634");
+          px(x + 3, y - 2, 2, 1, "#222634");
+          px(x + 5, y + 2, 1, 1, "#1c1f29");
+          return;
+        }
+
+        const isWalk = (pose === "walk" || pose === "coffee");
+        const walkPhase = frame % 4;
+        const swayX = (pose === "reach") ? Math.round(Math.sin(timeSec * 3.2) * 0.6) : 0;
+        const bob = isWalk ? (walkPhase % 2 === 1 ? -1 : 0) : 0;
+        const legStep = isWalk ? (walkPhase === 0 ? 1 : walkPhase === 2 ? -1 : 0) : 0;
+        const armSwing = (pose === "walk") ? (walkPhase === 0 ? -1 : walkPhase === 2 ? 1 : 0) : 0;
+        const hx = x + swayX;
+        const by = y + bob;
+        const torsoBreath = (pose === "work" || pose === "phone" || pose === "stretch") ? breathY : 0;
+
+        px(hx + 1, y + 19, 6, 1, "rgba(0, 0, 0, 0.28)");
+
+        if (pose === "work") {
+          px(hx - 1, y + 9, 2, 7, "#32394a");
+          px(hx - 1, y + 15, 7, 2, "#3c4459");
+          px(hx + 2, y + 17, 1, 2, "#566078");
+          px(hx, y + 19, 2, 1, "#242936");
+          px(hx + 3, y + 19, 2, 1, "#242936");
+        }
+
+        if (hasBag) {
+          px(hx - 2, by + 7 + torsoBreath, 3, 7, "#364156");
+          px(hx - 2, by + 8 + torsoBreath, 2, 2, "#e8a556");
+          px(hx - 1, by + 11 + torsoBreath, 1, 2, "#252d3d");
+        }
+
+        if (pose === "work" || pose === "phone") {
+          const footKick = (pose === "phone" && Math.sin(timeSec * 4.5) > 0.35) ? -1 : 0;
+          px(hx + 1, by + 14, 4, 3, "#2a3140");
+          px(hx + 4, by + 14, 3, 4, "#242a38");
+          px(hx + 4, by + 18 + footKick, 4, 1, "#dde2eb");
+        } else {
+          px(hx + 1 + legStep, by + 14, 2, 5, "#2b3242");
+          px(hx + 4 - legStep, by + 14, 2, 5, "#222836");
+          px(hx + 1 + legStep, by + 18, 3, 1, "#e2e6ef");
+          px(hx + 4 - legStep, by + 18, 3, 1, "#c8cedb");
+        }
+
+        if (pose === "walk" && armSwing !== 0) {
+          px(hx + 1 - armSwing, by + 9, 2, 4, shirtShade);
+        }
+
+        px(hx + 1, by + 7 + torsoBreath, 6, 7 - torsoBreath, shirtCol);
+        px(hx + 1, by + 7 + torsoBreath, 2, 7 - torsoBreath, shirtShade);
+        px(hx + 3, by + 7 + torsoBreath, 2, 1, "#f7f3ed");
+
+        const headNod = (pose === "reach" || pose === "work") ? (Math.sin(timeSec * 4.8) > 0.6 ? 1 : 0) : 0;
+        const hy = by + 1 + torsoBreath + headNod;
+        px(hx + 1, hy, 6, 6, "#f4caa6");
+        px(hx + 1, hy + 4, 2, 2, "#e0b08b");
+        px(hx + 1, hy - 1, 6, 2, "#222634");
+        px(hx + 0, hy, 2, 4, "#222634");
+        px(hx + 2, hy - 1, 2, 1, "#3b4259");
+        px(hx + 5, hy, 2, 1, "#222634");
+
+        if (blink) {
+          px(hx + 5, hy + 3, 1, 1, "#a67c5e");
+        } else {
+          px(hx + 5, hy + 2, 1, 2, "#1c1f29");
+        }
+
+        if (screenLight) {
+          px(hx + 6, hy + 1, 1, 4, screenLight);
+          px(hx + 5, hy + 4, 2, 1, screenLight);
+          px(hx + 6, by + 8 + torsoBreath, 1, 4, screenLight);
+        }
+
+        if (headphones) {
+          px(hx + 2, hy - 1, 3, 1, "#ff6b6b");
+          px(hx + 2, hy + 1, 2, 3, "#ff5c5c");
+          px(hx + 2, hy + 2, 1, 1, "#ffd6d6");
+          const noteY = hy - 3 - (frame % 4);
+          px(hx + 7, noteY, 2, 1, "#ffd166");
+          px(hx + 8, noteY + 1, 1, 2, "#ffd166");
+        }
+
+        if (pose === "work") {
+          const leftTap = (frame % 2 === 0) ? 0 : 1;
+          const rightTap = (frame % 2 === 0) ? 1 : 0;
+          px(hx + 4, by + 10 + torsoBreath, 3, 2, shirtCol);
+          px(hx + 6, by + 11 + leftTap, 2, 1, "#f4caa6");
+          px(hx + 8, by + 11 + rightTap, 2, 1, "#e8ba94");
+        } else if (pose === "phone") {
+          const thumbTap = (frame % 4 === 0) ? -1 : 0;
+          px(hx + 4, by + 10 + torsoBreath, 3, 2, shirtCol);
+          px(hx + 6, by + 10 + torsoBreath, 2, 2, "#f4caa6");
+          px(hx + 8, by + 8 + thumbTap, 2, 3, "#8ce8ff");
+          px(hx + 7, by + 7, 4, 5, "rgba(130, 224, 255, 0.28)");
+        } else if (pose === "reach") {
+          px(hx + 5, by + 2, 2, 7, shirtCol);
+          px(hx + 5, by + 1, 2, 2, "#f4caa6");
+        } else if (pose === "coffee") {
+          const sipLift = Math.sin(timeSec * 3.4) > 0.35 ? -2 : 0;
+          px(hx + 5, by + 9 + sipLift, 3, 2, "#f4caa6");
+          px(hx + 8, by + 8 + sipLift, 3, 3, "#ffffff");
+          px(hx + 9, by + 5 + sipLift - (frame % 3), 1, 2, "rgba(255, 255, 255, 0.78)");
+        } else if (pose === "stretch") {
+          const armUp = Math.sin(timeSec * 3.6) > 0 ? -2 : 0;
+          px(hx + 0, by + 4 + armUp, 2, 5, shirtCol);
+          px(hx + 0, by + 3 + armUp, 2, 1, "#f4caa6");
+          px(hx + 6, by + 4 + armUp, 2, 5, shirtCol);
+          px(hx + 6, by + 3 + armUp, 2, 1, "#f4caa6");
+        } else {
+          px(hx + 3 + armSwing, by + 9, 2, 4, shirtCol);
+          px(hx + 3 + armSwing, by + 13, 2, 1, "#f4caa6");
+        }
+      }
+
+      function drawSpirit(cx, cy, timeSec, accentHex) {
+        for (let i = 7; i >= 1; i--) {
+          const lag = i * 0.14;
+          const tx = cx + Math.sin((timeSec - lag) * 2.9) * 4.8 + Math.cos((timeSec - lag) * 1.4) * 1.3;
+          const ty = cy + Math.cos((timeSec - lag) * 4.1) * 2.8 - i * 0.16;
+          const alpha = (1 - i / 8.5) * 0.72;
+          const size = i <= 2 ? 2 : 1;
+          ctx.fillStyle = i % 2 === 0
+            ? `rgba(145, 236, 255, ${alpha.toFixed(2)})`
+            : `rgba(255, 234, 158, ${alpha.toFixed(2)})`;
+          ctx.fillRect(Math.round(tx), Math.round(ty), size, size);
+        }
+
+        const fx = cx + Math.sin(timeSec * 2.9) * 4.8 + Math.cos(timeSec * 1.4) * 1.3;
+        const fy = cy + Math.cos(timeSec * 4.1) * 2.8;
+        const wing = Math.sin(timeSec * 16) > 0 ? 1 : 0;
+        const pulse = 0.24 + 0.12 * Math.sin(timeSec * 6.5);
+
+        px(fx - 4, fy - 4, 9, 9, `rgba(255, 236, 170, ${(pulse * 0.45).toFixed(2)})`);
+        px(fx - 2, fy - 2, 5, 5, `rgba(140, 238, 255, ${(pulse * 0.85).toFixed(2)})`);
+
+        px(fx - 3, fy - 1 - wing, 2, 2, "#6ee7ff");
+        px(fx - 2, fy - wing, 2, 2, "#b5f4ff");
+        px(fx + 2, fy - 1 - wing, 2, 2, "#6ee7ff");
+        px(fx + 1, fy - wing, 2, 2, "#b5f4ff");
+
+        px(fx, fy, 2, 2, "#fffdf0");
+        px(fx, fy + 1, 1, 1, accentHex);
+      }
+
+      function renderPixelWorld(t, timeSec) {
+        const frame = Math.floor(timeSec * 6);
+        const mins = tToMinutes(t);
+
+        px(0, 0, 79, 80, "#292c3b");
+        px(4, 6, 73, 62, "#ebd6be");
+        drawWallTexture(4, 6, 73, 52, "rgba(255, 248, 235, 0.32)", 46, "#dec3a6", "#c9a888");
+        drawWoodFloor(4, 58, 73, 14, "#b88459", "#9e6d47", "#cfa078");
+        px(4, 72, 73, 8, "#2c2321");
+
+        drawBookshelf(7, 34, false);
+        drawWallClock(27, 19, mins, false);
+
+        px(35, 13, 26, 24, "#74513c");
+        px(37, 15, 22, 9, "#6cb9e8");
+        px(37, 24, 22, 11, "#a6daf5");
+        const cloudM = Math.floor(timeSec * 3.2) % 24;
+        px(37 + ((3 + cloudM) % 19), 17, 5, 2, "#ffffff");
+        px(38, 28, 4, 7, "#82a6c9");
+        px(44, 26, 5, 9, "#7398bd");
+        px(51, 28, 5, 7, "#82a6c9");
+        px(40, 17, 4, 4, "#ffe875");
+        px(41, 18, 2, 2, "#fff8cc");
+        px(47, 15, 2, 20, "#74513c");
+        px(37, 25, 22, 2, "#74513c");
+        px(34, 37, 28, 2, "#8f654b");
+        px(37, 39, 20, 19, "rgba(255, 242, 195, 0.16)");
+        px(35, 59, 24, 8, "rgba(255, 244, 204, 0.22)");
+
+        px(30, 44, 23, 14, "#4b6696");
+        px(31, 44, 21, 2, "#6a88bd");
+        px(45, 41, 7, 4, "#f6f5f2");
+        px(29, 39, 2, 19, "#74513c");
+        px(52, 46, 2, 12, "#74513c");
+
+        const alarmPulse = (t > 0.045 && t < 0.11 && frame % 2 === 0);
+        px(54, 48, 6, 10, "#8c6144");
+        px(55, 44, 4, 4, alarmPulse ? "#ff4d57" : "#303645");
+        px(56, 45, 2, 2, alarmPulse ? "#ffd166" : "#7df9d6");
+
+        px(61, 47, 10, 11, "#966849");
+        px(61, 47, 10, 2, "#b5825f");
+        px(64, 44, 4, 3, "#ffffff");
+        px(65, 41 - (frame % 3), 1, 2, "rgba(255,255,255,0.85)");
+        px(71, 24, 6, 34, "#855d42");
+        px(75, 41, 1, 2, "#f0c869");
+        px(78, 0, 2, 80, "#1c1f29");
+
+        px(80, 0, 39, 80, "#ccd6e4");
+        px(80, 0, 39, 9, "#9ba6b8");
+        px(83, 6, 33, 2, "#eef6ff");
+        px(80, 58, 39, 22, "#5b6578");
+        px(83, 60, 33, 2, "rgba(230, 244, 255, 0.22)");
+
+        px(89, 10, 21, 4, "#242a38");
+        const activeStop = Math.floor(timeSec * 1.8) % 5;
+        for (let s = 0; s < 5; s++) {
+          px(91 + s * 4, 11, 2, 2, s < activeStop ? "#4ade80" : s === activeStop ? "#fbbf24" : "#64748b");
+        }
+
+        const scrollFar = Math.floor(timeSec * 10) % 34;
+        const scrollMid = Math.floor(timeSec * 32) % 38;
+        const scrollNear = Math.floor(timeSec * 82) % 36;
+        px(83, 17, 32, 22, "#7ec0ed");
+        px(83, 17, 32, 7, "#65aee6");
+        const cX = 83 + ((14 - scrollFar + 34) % 28);
+        px(cX, 19, 4, 2, "rgba(255,255,255,0.85)");
+        for (let b = 0; b < 5; b++) {
+          const bx = 83 + ((b * 7 - scrollMid + 38) % 32) - 2;
+          const bh = 7 + ((b * 5) % 9);
+          if (bx >= 83 && bx < 112) {
+            px(bx, 39 - bh, 4, bh, "#627da3");
+            px(bx + 1, 39 - bh + 2, 1, 2, "#a9d2f2");
+          }
+        }
+        const pNear = 83 + ((20 - scrollNear + 36) % 34) - 2;
+        if (pNear >= 83 && pNear < 114) px(pNear, 17, 1, 22, "#3c4a63");
+        px(82, 16, 34, 1, "#6c768a");
+        px(82, 39, 34, 1, "#6c768a");
+
+        px(81, 15, 36, 1, "#707b91");
+        for (let sx = 86; sx <= 112; sx += 9) {
+          const sway = Math.round(Math.sin(timeSec * 4.2 + sx) * 0.8);
+          px(sx + sway, 16, 1, 4, "#4b5466");
+          px(sx - 1 + sway, 20, 3, 3, "#e8f0fa");
+        }
+        px(82, 41, 5, 17, "#6c7587");
+        px(83, 35, 3, 5, "#8b93a3");
+        px(118, 0, 2, 80, "#1c1f29");
+
+        const workRatio = Math.max(0, Math.min(1, (t - 0.36) / (0.65 - 0.36)));
+        const isDusk = workRatio > 0.60;
+        const isLateWork = workRatio > 0.78;
+        const wallCol = isLateWork ? "#292d3d" : isDusk ? "#5e5669" : "#d3dbe6";
+        const floorCol = isLateWork ? "#1e212e" : isDusk ? "#4c4759" : "#8e98a6";
+        const skyTop = isLateWork ? "#141829" : isDusk ? "#6e4e73" : "#5ca8e8";
+        const skyBot = isLateWork ? "#232a42" : isDusk ? "#f28554" : "#9bd1f7";
+
+        px(120, 0, 57, 80, wallCol);
+        px(120, 59, 57, 21, floorCol);
+        for (let wx = 124; wx < 176; wx += 11) {
+          px(wx, 6, 1, 53, isLateWork ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.04)");
+        }
+        px(124, 60, 48, 6, isLateWork ? "rgba(74, 168, 255, 0.08)" : isDusk ? "rgba(255, 166, 102, 0.16)" : "rgba(220, 240, 255, 0.18)");
+
+        px(124, 10, 48, 30, skyTop);
+        px(124, 24, 48, 16, skyBot);
+        if (isLateWork) {
+          px(130, 14, 1, 1, "#dce6ff");
+          px(146, 16, 1, 1, "#ffffff");
+          px(164, 13, 1, 1, "#b8ccff");
+        } else {
+          const cOff = Math.floor(timeSec * 2.2) % 44;
+          px(125 + ((6 + cOff) % 38), 14, 7, 2, isDusk ? "#ffba8a" : "rgba(255,255,255,0.8)");
+        }
+        for (let bx = 125; bx < 169; bx += 9) {
+          const bh = 9 + ((bx * 7) % 13);
+          px(bx, 40 - bh, 7, bh, isLateWork ? "#28314d" : isDusk ? "#5e4f6e" : "#7194bd");
+          if (isDusk) {
+            px(bx + 1, 40 - bh + 3, 2, 2, "#ffd166");
+            px(bx + 4, 40 - bh + 6, 2, 2, "#ff9f68");
+          }
+        }
+        px(147, 10, 2, 30, "#434a5c");
+        px(123, 9, 50, 2, "#434a5c");
+        px(123, 39, 50, 2, "#434a5c");
+        drawWallClock(172, 16, mins, isLateWork);
+
+        const deskXs = [132, 154];
+        for (let i = 0; i < deskXs.length; i++) {
+          const dx = deskXs[i];
+          const scrCol = i === 0 ? "#45d9bc" : (isLateWork ? "#ff9b5e" : "#62a4ff");
+          px(dx, 49, 21, 3, isLateWork ? "#7d6149" : "#bf9872");
+          px(dx, 49, 21, 1, isLateWork ? "#96775c" : "#d6b08b");
+          px(dx + 2, 52, 2, 8, "#4c5466");
+          px(dx + 17, 52, 2, 8, "#4c5466");
+          px(dx + 12, 47, 2, 2, "#353b4a");
+          px(dx + 8, 38, 10, 9, "#222633");
+          px(dx + 9, 39, 8, 7, scrCol);
+          px(dx + 10, 40 + (frame % 4), 5, 1, "#ffffff");
+          px(dx + 10, 48, 5, 1, "#394052");
+          px(dx + 7, 49, 11, 2, i === 0 ? "rgba(69, 217, 188, 0.28)" : "rgba(98, 164, 255, 0.25)");
+        }
+
+        drawOrangeCat(149, 44, timeSec, false);
+
+        if (isDusk) {
+          px(167, 41, 6, 2, "#ffd166");
+          px(170, 43, 1, 6, "#5c6473");
+          px(162, 43, 13, 16, "rgba(255, 209, 102, 0.22)");
+          px(160, 59, 15, 5, "rgba(255, 209, 102, 0.14)");
+        }
+        if (isLateWork && frame % 3 === 0) {
+          px(160, 39, 2, 2, "#ff4757");
+          px(159, 38, 4, 4, "rgba(255, 71, 87, 0.28)");
+        }
+        px(176, 0, 2, 80, "#1c1f29");
+
+        px(178, 0, 29, 80, "#2b3144");
+        px(178, 0, 29, 8, "#1c202e");
+        px(178, 58, 29, 22, "#191d29");
+        px(182, 7, 21, 2, "#ffe196");
+        px(182, 60, 21, 3, "rgba(255, 225, 150, 0.16)");
+
+        px(184, 10, 17, 3, "#151824");
+        const homeStop = Math.floor(timeSec * 1.6) % 4;
+        for (let s = 0; s < 4; s++) {
+          px(186 + s * 4, 11, 2, 1, s <= homeStop ? "#60a5fa" : "#3b4358");
+        }
+
+        px(181, 16, 23, 23, "#0c1020");
+        px(184, 19, 1, 1, "#9bb3ff");
+        px(196, 18, 1, 1, "#ffffff");
+        const scrollNFast = Math.floor(timeSec * 62) % 26;
+        const neonCols = ["#ff5c8a", "#56cfe1", "#ffd166", "#a78bfa"];
+        for (let i = 0; i < 4; i++) {
+          const nx = 181 + ((i * 7 - scrollNFast + 26) % 20);
+          const ny = 21 + (i * 3) % 13;
+          px(nx, ny, 4, 1, neonCols[i % neonCols.length]);
+        }
+        px(180, 15, 25, 1, "#4c546b");
+        px(180, 39, 25, 1, "#4c546b");
+        px(180, 14, 25, 1, "#555f78");
+        for (let sx = 184; sx <= 200; sx += 8) {
+          const sway = Math.round(Math.sin(timeSec * 3.8 + sx) * 0.7);
+          px(sx + sway, 15, 1, 4, "#3b4359");
+          px(sx - 1 + sway, 19, 3, 3, "#8b95ad");
+        }
+        px(206, 0, 2, 80, "#141721");
+
+        const nightRatio = Math.max(0, Math.min(1, (t - 0.80) / 0.20));
+        const lightsOff = nightRatio > 0.50 && nightRatio < 0.88;
+        const isDawn = nightRatio >= 0.85;
+
+        const nWall = isDawn ? "#6b657d" : lightsOff ? "#151929" : "#2e2c3b";
+        const nWainscot = isDawn ? "#564f66" : lightsOff ? "#101321" : "#242230";
+        px(208, 0, 80, 80, nWall);
+        drawWallTexture(208, 6, 80, 52, "rgba(255,255,255,0.03)", 48, nWainscot, "rgba(255,255,255,0.06)");
+        drawWoodFloor(208, 58, 80, 14, isDawn ? "#4d3f4a" : lightsOff ? "#141321" : "#2b2433", "rgba(0,0,0,0.28)", "rgba(255,255,255,0.05)");
+        px(208, 72, 80, 8, "#12131c");
+
+        drawWallClock(216, 18, mins, true);
+        drawBookshelf(269, 34, !isDawn);
+
+        const nSkyTop = isDawn ? "#7a668a" : "#0a0d1c";
+        const nSkyBot = isDawn ? "#f29b79" : "#151c36";
+        px(226, 12, 36, 14, nSkyTop);
+        px(226, 26, 36, 11, nSkyBot);
+        if (isDawn) {
+          px(226, 28, 36, 9, "#ffcb8e");
+          px(240, 23, 8, 5, "#fff2a8");
+          px(242, 24, 4, 3, "#ffffff");
+        } else {
+          const twinkle = frame % 6;
+          px(230, 16, 1, 1, twinkle === 0 ? "#ffffff" : "#89a3ff");
+          px(240, 21, 1, 1, twinkle === 2 ? "#ffffff" : "#a3b8ff");
+          px(254, 15, 1, 1, twinkle === 4 ? "#ffffff" : "#7892f0");
+          px(246, 16, 4, 4, "#ffe999");
+          px(245, 16, 2, 3, nSkyTop);
+          px(228, 31, 6, 6, "#101529");
+          px(251, 30, 7, 7, "#101529");
+          px(253, 33, 1, 1, "#ffd166");
+        }
+        px(225, 11, 38, 1, "#4f4a5e");
+        px(225, 37, 38, 1, "#4f4a5e");
+        px(243, 12, 1, 25, "#4f4a5e");
+
+        px(211, 59, 24, 4, lightsOff ? "#1e2136" : "#4a3845");
+        px(212, 46, 16, 12, lightsOff ? "#26283b" : "#7a4f46");
+        px(213, 42, 14, 4, lightsOff ? "#31344a" : "#966358");
+        px(214, 45, 3, 3, lightsOff ? "#3d4261" : "#e0a96d");
+        px(229, 27, 6, 5, lightsOff ? "#2f3347" : "#ffd27d");
+        px(232, 32, 1, 26, "#555366");
+        if (!lightsOff) {
+          px(225, 32, 14, 26, "rgba(255, 210, 125, 0.14)");
+        }
+
+        px(236, 47, 27, 11, lightsOff ? "#283352" : "#435378");
+        px(256, 44, 6, 3, lightsOff ? "#6e7a99" : "#dbe1ee");
+        px(263, 41, 2, 17, "#4d3d4a");
+        drawOrangeCat(236, 43, timeSec, true);
+
+        if (lightsOff) {
+          for (let i = 0; i < 8; i++) {
+            const dy = 44 - ((Math.floor(timeSec * 7 + i * 6)) % 28);
+            const dx = 236 + ((i * 5 + Math.floor(Math.sin(timeSec * 1.4 + i) * 3)) % 26);
+            px(dx, dy, i % 3 === 0 ? 2 : 1, i % 3 === 0 ? 2 : 1, i % 2 === 0 ? "#a5b4fc" : "#7dd3fc");
+          }
+        }
+
+        let heroX = 42;
+        let heroY = 39;
+        let pose = "walk";
+        let heroOpts = {};
+
+        if (t < 0.18) {
+          if (t < 0.055) {
+            heroX = 42; heroY = 38; pose = "sleep";
+          } else if (t < 0.095) {
+            heroX = 46; heroY = 36; pose = "situp";
+          } else if (t < 0.14) {
+            const p = smoothstep01((t - 0.095) / 0.045);
+            heroX = lerp(52, 65, p); heroY = 39; pose = "coffee";
+            heroOpts = { shirtCol: "#e88454", shirtShade: "#c46537" };
+          } else {
+            const p = smoothstep01((t - 0.14) / 0.04);
+            heroX = lerp(65, 84, p); heroY = 39; pose = "walk";
+            heroOpts = { hasBag: true, shirtCol: "#e57644", shirtShade: "#bf582d" };
+          }
+        } else if (t < 0.36) {
+          if (t < 0.215) {
+            const p = smoothstep01((t - 0.18) / 0.035);
+            heroX = lerp(84, 96, p); heroY = 39; pose = "walk";
+            heroOpts = { hasBag: true, headphones: true, shirtCol: "#e57644", shirtShade: "#bf582d" };
+          } else if (t < 0.325) {
+            heroX = 96; heroY = 39; pose = "reach";
+            heroOpts = { hasBag: true, headphones: true, shirtCol: "#e57644", shirtShade: "#bf582d" };
+          } else {
+            const p = smoothstep01((t - 0.325) / 0.035);
+            heroX = lerp(96, 122, p); heroY = 39; pose = "walk";
+            heroOpts = { hasBag: true, headphones: true, shirtCol: "#e57644", shirtShade: "#bf582d" };
+          }
+        } else if (t < 0.65) {
+          if (t < 0.405) {
+            const p = smoothstep01((t - 0.36) / 0.045);
+            heroX = lerp(122, 134, p); heroY = 39; pose = "walk";
+            heroOpts = { hasBag: true, shirtCol: "#4a89f3", shirtShade: "#356bc7" };
+          } else if (t < 0.525) {
+            heroX = 134; heroY = 40; pose = "work";
+            heroOpts = { shirtCol: "#4a89f3", shirtShade: "#356bc7", screenLight: "rgba(110, 245, 220, 0.58)" };
+          } else if (t < 0.555) {
+            const p = smoothstep01((t - 0.525) / 0.03);
+            heroX = lerp(134, 156, p); heroY = 39; pose = "walk";
+            heroOpts = { shirtCol: "#4a89f3", shirtShade: "#356bc7" };
+          } else if (t < 0.625) {
+            heroX = 156; heroY = 40; pose = "work";
+            heroOpts = { shirtCol: "#4a89f3", shirtShade: "#356bc7", screenLight: isLateWork ? "rgba(255, 190, 120, 0.62)" : "rgba(120, 188, 255, 0.55)" };
+          } else {
+            const p = smoothstep01((t - 0.625) / 0.025);
+            heroX = lerp(156, 180, p); heroY = 39; pose = "walk";
+            heroOpts = { hasBag: true, shirtCol: "#4a89f3", shirtShade: "#356bc7" };
+          }
+        } else if (t < 0.80) {
+          if (t < 0.675) {
+            const p = smoothstep01((t - 0.65) / 0.025);
+            heroX = lerp(180, 189, p); heroY = 39; pose = "walk";
+            heroOpts = { hasBag: true, headphones: true, shirtCol: "#5a7ec2", shirtShade: "#3e5c94" };
+          } else if (t < 0.775) {
+            heroX = 189; heroY = 39; pose = "reach";
+            heroOpts = { hasBag: true, headphones: true, shirtCol: "#5a7ec2", shirtShade: "#3e5c94" };
+          } else {
+            const p = smoothstep01((t - 0.775) / 0.025);
+            heroX = lerp(189, 209, p); heroY = 39; pose = "walk";
+            heroOpts = { hasBag: true, shirtCol: "#5a7ec2", shirtShade: "#3e5c94" };
+          }
+        } else {
+          if (t < 0.835) {
+            const p = smoothstep01((t - 0.80) / 0.035);
+            heroX = lerp(209, 217, p); heroY = 39; pose = "walk";
+            heroOpts = { shirtCol: "#6c82b8", shirtShade: "#4f6291" };
+          } else if (t < 0.895) {
+            heroX = 217; heroY = 37; pose = "phone";
+            heroOpts = { shirtCol: "#6c82b8", shirtShade: "#4f6291", screenLight: "rgba(135, 232, 255, 0.68)" };
+          } else if (t < 0.915) {
+            const p = smoothstep01((t - 0.895) / 0.02);
+            heroX = lerp(217, 244, p); heroY = 39; pose = "walk";
+            heroOpts = { shirtCol: "#7f96c4", shirtShade: "#5f75a3" };
+          } else {
+            heroX = 247; heroY = 40; pose = "sleep";
+          }
+        }
+
+        drawHero(heroX, heroY, pose, timeSec, heroOpts);
+        drawSpirit(heroX + 10, heroY - 3, timeSec, isLateWork ? "#ff9f68" : "#ffe082");
+      }
+
+      const prevSceneCanvas = document.createElement("canvas");
+      prevSceneCanvas.width = PIX_W;
+      prevSceneCanvas.height = PIX_H;
+      const prevCtx = prevSceneCanvas.getContext("2d", { alpha: false });
+      prevCtx.imageSmoothingEnabled = false;
+
+      function getActiveSceneIndex(t) {
+        if (t < 0.18) return 0;
+        if (t < 0.36) return 1;
+        if (t < 0.65) return 2;
+        if (t < 0.80) return 3;
+        return 4;
+      }
+
+      function renderPixelPanoramic(sceneIdx, t, timeSec) {
+        const frame = Math.floor(timeSec * 6);
+        const mins = tToMinutes(t);
+
+        if (sceneIdx === 0) {
+          px(0, 0, PIX_W, 80, "#292c3b");
+          px(4, 6, PIX_W - 8, 62, "#ebd6be");
+          drawWallTexture(4, 6, PIX_W - 8, 52, "rgba(255, 248, 235, 0.32)", 46, "#dec3a6", "#c9a888");
+          drawWoodFloor(4, 58, PIX_W - 8, 14, "#b88459", "#9e6d47", "#cfa078");
+          px(4, 72, PIX_W - 8, 8, "#2c2321");
+
+          drawBookshelf(7, 34, false);
+          drawWallClock(27, 19, mins, false);
+          const winXs = [36, 108, 184];
+          const winWs = [46, 58, 54];
+          for (let i = 0; i < winXs.length; i++) {
+            const wx = winXs[i], ww = winWs[i];
+            px(wx - 2, 12, ww + 4, 26, "#74513c");
+            px(wx, 14, ww, 10, "#6cb9e8");
+            px(wx, 24, ww, 12, "#a6daf5");
+            const cM = Math.floor(timeSec * 3.2 + i * 11) % (ww + 10);
+            px(wx + (cM % Math.max(8, ww - 6)), 16 + (i % 2) * 3, 6, 2, "#ffffff");
+            for (let b = 0; b < Math.floor(ww / 9); b++) {
+              const bh = 6 + ((b * 5 + i * 3) % 7);
+              px(wx + 2 + b * 9, 36 - bh, 6, bh, b % 2 === 0 ? "#82a6c9" : "#7398bd");
+            }
+            if (i < 2) { px(wx + 6, 16, 4, 4, "#ffe875"); px(wx + 7, 17, 2, 2, "#fff8cc"); }
+            px(wx + Math.floor(ww / 2) - 1, 14, 2, 22, "#74513c");
+            px(wx, 24, ww, 2, "#74513c");
+            px(wx, 38, ww, 20, "rgba(255, 242, 195, 0.14)");
+            px(wx - 2, 59, ww + 4, 7, "rgba(255, 244, 204, 0.18)");
+          }
+          px(30, 44, 23, 14, "#4b6696"); px(31, 44, 21, 2, "#6a88bd"); px(45, 41, 7, 4, "#f6f5f2");
+          px(29, 39, 2, 19, "#74513c"); px(52, 46, 2, 12, "#74513c");
+          const alarmPulse = (t > 0.045 && t < 0.11 && frame % 2 === 0);
+          px(54, 48, 6, 10, "#8c6144"); px(55, 44, 4, 4, alarmPulse ? "#ff4d57" : "#303645"); px(56, 45, 2, 2, alarmPulse ? "#ffd166" : "#7df9d6");
+          px(61, 47, 18, 11, "#966849"); px(61, 47, 18, 2, "#b5825f"); px(66, 44, 4, 3, "#ffffff"); px(67, 41 - (frame % 3), 1, 2, "rgba(255,255,255,0.85)");
+          px(114, 46, 38, 12, "#c48660"); px(116, 42, 34, 4, "#d99e77");
+          px(174, 48, 28, 10, "#996b4b"); px(174, 48, 28, 2, "#b5825f");
+          px(244, 50, 7, 8, "#c76846"); px(242, 43, 11, 7, "#499c5a");
+          px(258, 24, 18, 34, "#855d42"); px(271, 41, 2, 2, "#f0c869");
+        } else if (sceneIdx === 1) {
+          px(0, 0, PIX_W, 80, "#ccd6e4");
+          px(0, 0, PIX_W, 9, "#9ba6b8");
+          for (let lx = 14; lx < 270; lx += 68) px(lx, 6, 48, 2, "#eef6ff");
+          px(0, 58, PIX_W, 22, "#5b6578");
+          px(10, 60, PIX_W - 20, 2, "rgba(230, 244, 255, 0.22)");
+          px(76, 10, 136, 4, "#242a38");
+          const activeStop = Math.floor(timeSec * 1.8) % 9;
+          for (let s = 0; s < 9; s++) px(84 + s * 15, 11, 2, 2, s < activeStop ? "#4ade80" : s === activeStop ? "#fbbf24" : "#64748b");
+          const scrollFar = Math.floor(timeSec * 10) % 60;
+          const scrollMid = Math.floor(timeSec * 36) % 72;
+          const scrollNear = Math.floor(timeSec * 92) % 68;
+          for (let w = 0; w < 4; w++) {
+            const wx = 10 + w * 70;
+            px(wx, 17, 58, 22, "#7ec0ed"); px(wx, 17, 58, 7, "#65aee6");
+            px(wx + ((20 - scrollFar + 60) % 50), 19, 5, 2, "rgba(255,255,255,0.85)");
+            for (let b = 0; b < 6; b++) {
+              const bx = wx + ((b * 11 - scrollMid + 72) % 58) - 2;
+              const bh = 7 + ((b * 5 + w * 3) % 9);
+              if (bx >= wx && bx < wx + 53) { px(bx, 39 - bh, 5, bh, "#627da3"); px(bx + 1, 39 - bh + 2, 1, 2, "#a9d2f2"); }
+            }
+            const pNear = wx + ((30 - scrollNear + 68) % 60) - 2;
+            if (pNear >= wx && pNear < wx + 57) px(pNear, 17, 1, 22, "#3c4a63");
+            px(wx - 1, 16, 60, 1, "#6c768a"); px(wx - 1, 39, 60, 1, "#6c768a");
+          }
+          px(6, 15, PIX_W - 12, 1, "#707b91");
+          for (let sx = 14; sx < PIX_W - 10; sx += 14) {
+            const sway = Math.round(Math.sin(timeSec * 4.2 + sx) * 0.8);
+            px(sx + sway, 16, 1, 4, "#4b5466"); px(sx - 1 + sway, 20, 3, 3, "#e8f0fa");
+          }
+        } else if (sceneIdx === 2) {
+          const workRatio = Math.max(0, Math.min(1, (t - 0.36) / (0.65 - 0.36)));
+          const isDusk = workRatio > 0.60;
+          const isLateWork = workRatio > 0.78;
+          const wallCol = isLateWork ? "#292d3d" : isDusk ? "#5e5669" : "#d3dbe6";
+          const floorCol = isLateWork ? "#1e212e" : isDusk ? "#4c4759" : "#8e98a6";
+          const skyTop = isLateWork ? "#141829" : isDusk ? "#6e4e73" : "#5ca8e8";
+          const skyBot = isLateWork ? "#232a42" : isDusk ? "#f28554" : "#9bd1f7";
+          px(0, 0, PIX_W, 80, wallCol); px(0, 59, PIX_W, 21, floorCol);
+          px(10, 10, PIX_W - 20, 30, skyTop); px(10, 24, PIX_W - 20, 16, skyBot);
+          for (let bx = 12; bx < PIX_W - 18; bx += 11) {
+            const bh = 9 + ((bx * 7) % 14);
+            px(bx, 40 - bh, 8, bh, isLateWork ? "#28314d" : isDusk ? "#5e4f6e" : "#7194bd");
+            if (isDusk) { px(bx + 2, 40 - bh + 3, 2, 2, "#ffd166"); px(bx + 4, 40 - bh + 6, 2, 2, "#ff9f68"); }
+          }
+          for (let mx = 74; mx < 240; mx += 72) px(mx, 10, 2, 30, "#434a5c");
+          px(9, 9, PIX_W - 18, 2, "#434a5c"); px(9, 39, PIX_W - 18, 2, "#434a5c");
+          drawWallClock(274, 16, mins, isLateWork);
+          const deskRow = [26, 78, 132, 154, 212];
+          deskRow.forEach((dx, idx) => {
+            const scrCol = idx === 2 ? "#45d9bc" : (idx === 3 && isLateWork ? "#ff9b5e" : "#62a4ff");
+            px(dx, 49, 21, 3, isLateWork ? "#7d6149" : "#bf9872");
+            px(dx, 49, 21, 1, isLateWork ? "#96775c" : "#d6b08b");
+            px(dx + 2, 52, 2, 8, "#4c5466"); px(dx + 17, 52, 2, 8, "#4c5466");
+            px(dx + 12, 47, 2, 2, "#353b4a"); px(dx + 8, 38, 10, 9, "#222633"); px(dx + 9, 39, 8, 7, scrCol);
+            px(dx + 10, 40 + (frame % 4), 5, 1, "#ffffff");
+          });
+          drawOrangeCat(149, 44, timeSec, false);
+          if (isDusk) { px(167, 41, 6, 2, "#ffd166"); px(170, 43, 1, 6, "#5c6473"); px(162, 43, 13, 16, "rgba(255, 209, 102, 0.22)"); }
+          if (isLateWork && frame % 3 === 0) { px(160, 39, 2, 2, "#ff4757"); px(159, 38, 4, 4, "rgba(255, 71, 87, 0.28)"); }
+        } else if (sceneIdx === 3) {
+          px(0, 0, PIX_W, 80, "#2b3144"); px(0, 0, PIX_W, 8, "#1c202e"); px(0, 58, PIX_W, 22, "#191d29");
+          for (let lx = 16; lx < 270; lx += 68) px(lx, 7, 44, 2, "#ffe196");
+          px(10, 60, PIX_W - 20, 3, "rgba(255, 225, 150, 0.14)");
+          const scrollNFast = Math.floor(timeSec * 66) % 64;
+          const neonCols = ["#ff5c8a", "#56cfe1", "#ffd166", "#a78bfa"];
+          for (let w = 0; w < 4; w++) {
+            const wx = 10 + w * 70;
+            px(wx, 16, 58, 23, "#0c1020");
+            px(wx + 8, 19, 1, 1, "#9bb3ff"); px(wx + 38, 18, 1, 1, "#ffffff");
+            for (let i = 0; i < 5; i++) {
+              const nx = wx + ((i * 12 - scrollNFast + 64) % 52);
+              const ny = 21 + ((i * 3 + w * 2) % 13);
+              px(nx, ny, 5, 1, neonCols[(i + w) % neonCols.length]);
+            }
+            px(wx - 1, 15, 60, 1, "#4c546b"); px(wx - 1, 39, 60, 1, "#4c546b");
+          }
+          px(6, 14, PIX_W - 12, 1, "#555f78");
+          for (let sx = 14; sx < PIX_W - 10; sx += 14) {
+            const sway = Math.round(Math.sin(timeSec * 3.8 + sx) * 0.7);
+            px(sx + sway, 15, 1, 4, "#3b4359"); px(sx - 1 + sway, 19, 3, 3, "#8b95ad");
+          }
+        } else {
+          const nightRatio = Math.max(0, Math.min(1, (t - 0.80) / 0.20));
+          const lightsOff = nightRatio > 0.50 && nightRatio < 0.88;
+          const isDawn = nightRatio >= 0.85;
+          const nWall = isDawn ? "#6b657d" : lightsOff ? "#151929" : "#2e2c3b";
+          const nWainscot = isDawn ? "#564f66" : lightsOff ? "#101321" : "#242230";
+          px(0, 0, PIX_W, 80, nWall);
+          drawWallTexture(0, 6, PIX_W, 52, "rgba(255,255,255,0.03)", 48, nWainscot, "rgba(255,255,255,0.06)");
+          drawWoodFloor(0, 58, PIX_W, 14, isDawn ? "#4d3f4a" : lightsOff ? "#141321" : "#2b2433", "rgba(0,0,0,0.28)", "rgba(255,255,255,0.05)");
+          px(0, 72, PIX_W, 8, "#12131c");
+          drawBookshelf(12, 34, !isDawn); drawBookshelf(269, 34, !isDawn); drawWallClock(204, 18, mins, true);
+          const nSkyTop = isDawn ? "#7a668a" : "#0a0d1c";
+          const nSkyBot = isDawn ? "#f29b79" : "#151c36";
+          [[38, 72], [124, 66], [220, 42]].forEach(([wx, ww], idx) => {
+            px(wx, 12, ww, 14, nSkyTop); px(wx, 26, ww, 11, nSkyBot);
+            if (isDawn) { px(wx, 28, ww, 9, "#ffcb8e"); px(wx + Math.floor(ww / 2) - 4, 23, 8, 5, "#fff2a8"); }
+            else {
+              const tw = frame % 6;
+              px(wx + 8, 16, 1, 1, tw === 0 ? "#fff" : "#89a3ff");
+              px(wx + Math.floor(ww * 0.6), 19, 1, 1, tw === 3 ? "#fff" : "#a3b8ff");
+              if (idx > 0) { px(wx + ww - 14, 15, 4, 4, "#ffe999"); px(wx + ww - 15, 15, 2, 3, nSkyTop); }
+            }
+            px(wx - 1, 11, ww + 2, 1, "#4f4a5e"); px(wx - 1, 37, ww + 2, 1, "#4f4a5e");
+          });
+          px(211, 59, 24, 4, lightsOff ? "#1e2136" : "#4a3845");
+          px(212, 46, 16, 12, lightsOff ? "#26283b" : "#7a4f46"); px(213, 42, 14, 4, lightsOff ? "#31344a" : "#966358");
+          px(229, 27, 6, 5, lightsOff ? "#2f3347" : "#ffd27d"); px(232, 32, 1, 26, "#555366");
+          if (!lightsOff) px(225, 32, 14, 26, "rgba(255, 210, 125, 0.14)");
+          px(236, 47, 27, 11, lightsOff ? "#283352" : "#435378"); px(256, 44, 6, 3, lightsOff ? "#6e7a99" : "#dbe1ee"); px(263, 41, 2, 17, "#4d3d4a");
+          drawOrangeCat(236, 43, timeSec, true);
+          if (lightsOff) {
+            for (let i = 0; i < 14; i++) {
+              const dy = 48 - ((Math.floor(timeSec * 7 + i * 5)) % 34);
+              const dx = 20 + ((i * 21 + Math.floor(Math.sin(timeSec * 1.4 + i) * 4)) % 250);
+              px(dx, dy, i % 3 === 0 ? 2 : 1, i % 3 === 0 ? 2 : 1, i % 2 === 0 ? "#a5b4fc" : "#7dd3fc");
+            }
+          }
+        }
+      }
+
+      function renderPixelFullScene(t, timeSec, dt) {
+        const curIdx = getActiveSceneIndex(t);
+        if (curIdx !== state.lastSceneIdx) {
+          prevCtx.drawImage(offCanvas, 0, 0);
+          state.lastSceneIdx = curIdx;
+          state.sceneFade = 0;
+        }
+        state.sceneFade = Math.min(1, state.sceneFade + dt * 2.6);
+
+        renderPixelPanoramic(curIdx, t, timeSec);
+
+        const workRatio = Math.max(0, Math.min(1, (t - 0.36) / (0.65 - 0.36)));
+        const isLateWork = workRatio > 0.78;
+        let heroX = 42, heroY = 39, pose = "walk", heroOpts = {};
+        if (t < 0.18) {
+          if (t < 0.055) { heroX = 42; heroY = 38; pose = "sleep"; }
+          else if (t < 0.095) { heroX = 46; heroY = 36; pose = "situp"; }
+          else if (t < 0.14) { heroX = lerp(52, 65, smoothstep01((t - 0.095) / 0.045)); pose = "coffee"; heroOpts = { shirtCol: "#e88454", shirtShade: "#c46537" }; }
+          else { heroX = lerp(65, 84, smoothstep01((t - 0.14) / 0.04)); pose = "walk"; heroOpts = { hasBag: true, shirtCol: "#e57644", shirtShade: "#bf582d" }; }
+        } else if (t < 0.36) {
+          if (t < 0.215) { heroX = lerp(84, 96, smoothstep01((t - 0.18) / 0.035)); pose = "walk"; heroOpts = { hasBag: true, headphones: true, shirtCol: "#e57644", shirtShade: "#bf582d" }; }
+          else if (t < 0.325) { heroX = 96; pose = "reach"; heroOpts = { hasBag: true, headphones: true, shirtCol: "#e57644", shirtShade: "#bf582d" }; }
+          else { heroX = lerp(96, 122, smoothstep01((t - 0.325) / 0.035)); pose = "walk"; heroOpts = { hasBag: true, headphones: true, shirtCol: "#e57644", shirtShade: "#bf582d" }; }
+        } else if (t < 0.65) {
+          if (t < 0.405) { heroX = lerp(122, 134, smoothstep01((t - 0.36) / 0.045)); pose = "walk"; heroOpts = { hasBag: true, shirtCol: "#4a89f3", shirtShade: "#356bc7" }; }
+          else if (t < 0.525) { heroX = 134; heroY = 40; pose = "work"; heroOpts = { shirtCol: "#4a89f3", shirtShade: "#356bc7", screenLight: "rgba(110, 245, 220, 0.58)" }; }
+          else if (t < 0.555) { heroX = lerp(134, 156, smoothstep01((t - 0.525) / 0.03)); pose = "walk"; heroOpts = { shirtCol: "#4a89f3", shirtShade: "#356bc7" }; }
+          else if (t < 0.625) { heroX = 156; heroY = 40; pose = "work"; heroOpts = { shirtCol: "#4a89f3", shirtShade: "#356bc7", screenLight: isLateWork ? "rgba(255, 190, 120, 0.62)" : "rgba(120, 188, 255, 0.55)" }; }
+          else { heroX = lerp(156, 180, smoothstep01((t - 0.625) / 0.025)); pose = "walk"; heroOpts = { hasBag: true, shirtCol: "#4a89f3", shirtShade: "#356bc7" }; }
+        } else if (t < 0.80) {
+          if (t < 0.675) { heroX = lerp(180, 189, smoothstep01((t - 0.65) / 0.025)); pose = "walk"; heroOpts = { hasBag: true, headphones: true, shirtCol: "#5a7ec2", shirtShade: "#3e5c94" }; }
+          else if (t < 0.775) { heroX = 189; pose = "reach"; heroOpts = { hasBag: true, headphones: true, shirtCol: "#5a7ec2", shirtShade: "#3e5c94" }; }
+          else { heroX = lerp(189, 209, smoothstep01((t - 0.775) / 0.025)); pose = "walk"; heroOpts = { hasBag: true, shirtCol: "#5a7ec2", shirtShade: "#3e5c94" }; }
+        } else {
+          if (t < 0.835) { heroX = lerp(209, 217, smoothstep01((t - 0.80) / 0.035)); pose = "walk"; heroOpts = { shirtCol: "#6c82b8", shirtShade: "#4f6291" }; }
+          else if (t < 0.895) { heroX = 217; heroY = 37; pose = "phone"; heroOpts = { shirtCol: "#6c82b8", shirtShade: "#4f6291", screenLight: "rgba(135, 232, 255, 0.68)" }; }
+          else if (t < 0.915) { heroX = lerp(217, 244, smoothstep01((t - 0.895) / 0.02)); pose = "walk"; heroOpts = { shirtCol: "#7f96c4", shirtShade: "#5f75a3" }; }
+          else { heroX = 247; heroY = 40; pose = "sleep"; }
+        }
+        drawHero(heroX, heroY, pose, timeSec, heroOpts);
+        drawSpirit(heroX + 10, heroY - 3, timeSec, isLateWork ? "#ff9f68" : "#ffe082");
+
+        if (state.sceneFade < 1) {
+          ctx.save();
+          ctx.globalAlpha = 1 - smoothstep01(state.sceneFade);
+          ctx.drawImage(prevSceneCanvas, 0, 0);
+          ctx.restore();
+        }
+      }
+
+      const glCanvas = document.getElementById("glCanvas");
+      const gl = glCanvas.getContext("webgl", { alpha: false, antialias: false, preserveDrawingBuffer: false });
+
+      const VS_SRC = `
+        attribute vec2 a_pos;
+        varying vec2 v_uv;
+        void main() {
+          v_uv = a_pos * 0.5 + 0.5;
+          gl_Position = vec4(a_pos, 0.0, 1.0);
+        }
+      `;
+
+      const FS_SRC = `
+        precision mediump float;
+        varying vec2 v_uv;
+        uniform sampler2D u_tex;
+        uniform vec2 u_res;
+        uniform float u_orbX;
+        uniform float u_orbRadius;
+        uniform float u_lensZoom;
+        uniform vec3 u_mutedTint;
+        uniform vec3 u_accent;
+        uniform float u_time;
+        uniform float u_stretch;
+        uniform float u_dragDir;
+        uniform float u_dragEnergy;
+        float wrapDx(float dx) {
+          return mod(dx + 0.5, 1.0) - 0.5;
+        }
+
+        vec3 cinematicGrade(vec3 c) {
+          float lum = dot(c, vec3(0.299, 0.587, 0.114));
+          vec3 sat = mix(vec3(lum), c, 1.38 + u_dragEnergy * 0.12);
+          vec3 sCurve = sat * sat * (3.0 - 2.0 * sat);
+          vec3 graded = mix(sat, sCurve, 0.24);
+          graded += vec3(-0.015, 0.002, 0.024) * (1.0 - lum);
+          graded += vec3(0.022, 0.012, -0.008) * lum;
+          return clamp(graded * (1.04 + u_dragEnergy * 0.04), 0.0, 1.0);
+        }
+
+        void main() {
+          float aspect = u_res.x / max(1.0, u_res.y);
+          float centerY = 0.5 + u_dragEnergy * 0.012;
+          float wrappedDx = wrapDx(v_uv.x - u_orbX);
+          vec2 rawD = vec2(wrappedDx * aspect, v_uv.y - centerY);
+
+          float stretch = clamp(u_stretch, -0.10, 0.24);
+          float sx = 1.0 + stretch * 0.92;
+          float sy = 1.0 / (1.0 + stretch * 0.78);
+          vec2 d = rawD;
+          d.x -= rawD.y * u_dragDir * max(0.0, stretch) * 0.42;
+          d.x /= sx;
+          d.y /= sy;
+
+          float dist = length(d);
+          float R = u_orbRadius * (1.0 + 0.042 * u_dragEnergy);
+
+          vec3 bgCol = texture2D(u_tex, v_uv).rgb;
+          float bgLum = dot(bgCol, vec3(0.299, 0.587, 0.114));
+          vec3 grayWorld = mix(vec3(bgLum), bgCol, 0.12);
+          grayWorld = mix(grayWorld, u_mutedTint, 0.30);
+          grayWorld = (grayWorld - 0.5) * 0.74 + 0.46;
+
+          vec2 shadowShift = vec2(0.022 - u_dragDir * 0.026, -0.085 - u_dragEnergy * 0.032);
+          vec2 castD = vec2(wrapDx(v_uv.x - (u_orbX + shadowShift.x)) * aspect, v_uv.y - (centerY + shadowShift.y));
+          castD.x /= (1.0 + max(0.0, stretch) * 0.85);
+          float shadowSpread = 1.22 + u_dragEnergy * 0.36;
+          float castShadow = exp(-dot(castD * vec2(0.88, 1.25), castD * vec2(0.88, 1.25)) / (R * R * shadowSpread));
+          vec2 contactD = vec2(wrapDx(v_uv.x - (u_orbX + 0.006)) * aspect, v_uv.y - (centerY - 0.028 - u_dragEnergy * 0.018));
+          float contactShadow = exp(-dot(contactD, contactD) / (R * R * (0.92 + u_dragEnergy * 0.2)));
+          grayWorld *= (1.0 - (0.30 - u_dragEnergy * 0.05) * castShadow) * (1.0 - (0.22 - u_dragEnergy * 0.08) * contactShadow);
+
+          vec2 floorCausticD = vec2(wrapDx(v_uv.x - (u_orbX + 0.055 + u_dragDir * 0.045)) * aspect, v_uv.y - (centerY - 0.11));
+          float floorCaustic = exp(-dot(floorCausticD, floorCausticD) / (R * R * 0.36));
+          grayWorld += mix(vec3(1.0, 0.96, 0.88), u_accent, 0.58) * floorCaustic * (0.16 + u_dragEnergy * 0.16 + max(0.0, stretch) * 0.55);
+
+          vec2 trailD = rawD + vec2(u_dragDir * max(0.0, stretch) * 0.45, 0.0);
+          float trailDist = length(trailD);
+          float outerAura = exp(-pow(max(0.0, dist - R) * (10.5 - u_dragEnergy * 2.4), 2.0));
+          float motionTrail = exp(-pow(max(0.0, trailDist - R * 0.88) * 6.5, 2.0)) * max(0.0, stretch) * 1.45;
+          grayWorld += u_accent * (outerAura * (0.15 + u_dragEnergy * 0.18) + motionTrail * 0.24);
+
+          if (dist >= R) {
+            gl_FragColor = vec4(grayWorld, 1.0);
+            return;
+          }
+
+          float r = clamp(dist / R, 0.0, 1.0);
+          float z = sqrt(max(0.0001, 1.0 - r * r));
+          vec2 dir = dist > 0.0001 ? (d / dist) : vec2(0.0);
+
+          float edgeBend = pow(r, 2.45 - max(0.0, stretch) * 1.2);
+          float refractScale = mix(1.0 / u_lensZoom, 0.56, edgeBend);
+          vec2 sampleD = rawD * refractScale;
+          vec2 localCenter = vec2(v_uv.x - wrappedDx, centerY);
+          vec2 sampleUV = localCenter + sampleD / vec2(aspect, 1.0);
+          sampleUV = clamp(sampleUV, vec2(0.002), vec2(0.998));
+
+          float caBoost = 1.0 + max(0.0, stretch) * 6.8 + u_dragEnergy * 0.42;
+          float caStrength = (0.003 + 0.015 * pow(r, 2.55)) * caBoost / max(1.0, aspect * 0.85);
+          vec2 caVec = dir * caStrength;
+          float colR = texture2D(u_tex, clamp(sampleUV + caVec * 1.18, 0.002, 0.998)).r;
+          float colG = texture2D(u_tex, sampleUV).g;
+          float colB = texture2D(u_tex, clamp(sampleUV - caVec * 1.18, 0.002, 0.998)).b;
+          vec3 orbCol = cinematicGrade(vec3(colR, colG, colB));
+
+          float bodyShade = mix(0.76, 1.04, pow(z, 0.55));
+          orbCol *= bodyShade;
+          float topAmbient = max(0.0, (d.y / R) * 0.5 + 0.5);
+          orbCol += vec3(0.04, 0.06, 0.09) * topAmbient * (1.0 - z) * (0.6 + u_dragEnergy * 0.4);
+
+          float fresnel = pow(max(0.0, 1.0 - z), 3.0);
+          vec3 rimColor = mix(vec3(0.86, 0.95, 1.0), u_accent, 0.36 + u_dragEnergy * 0.14);
+          orbCol += rimColor * fresnel * (0.54 + u_dragEnergy * 0.26 + max(0.0, stretch) * 1.35);
+
+          vec2 pNorm = d / R;
+          vec2 lightSweep = vec2(u_dragDir * 0.16, -abs(u_dragDir) * 0.05);
+          vec2 specMainPos = pNorm - (vec2(-0.34, 0.35) + lightSweep);
+          float specSoft = exp(-dot(specMainPos, specMainPos) * (16.0 - u_dragEnergy * 3.0)) * (0.32 + u_dragEnergy * 0.16);
+          vec2 specPinPos = pNorm - (vec2(-0.41, 0.42) + lightSweep * 1.15);
+          float specPin = exp(-dot(specPinPos, specPinPos) * 90.0) * (0.62 + u_dragEnergy * 0.28 + max(0.0, stretch) * 1.1);
+
+          float arcBand = smoothstep(0.73, 0.86, r) * (1.0 - smoothstep(0.88, 0.965, r));
+          vec2 specDir = normalize(vec2(-0.68 + u_dragDir * 0.34, 0.73));
+          float upperLeftDir = max(0.0, dot(dir, specDir));
+          float arcSpec = arcBand * pow(upperLeftDir, 2.5) * (0.82 + u_dragEnergy * 0.28 + max(0.0, stretch) * 1.2);
+          orbCol += vec3(1.0, 0.99, 0.97) * (specSoft + specPin + arcSpec);
+
+          vec2 causticDirVec = normalize(vec2(0.70 - u_dragDir * 0.32, -0.71));
+          float lowerRightDir = max(0.0, dot(dir, causticDirVec));
+          float causticBand = smoothstep(0.56, 0.84, r) * (1.0 - smoothstep(0.88, 0.985, r));
+          float causticCore = pow(lowerRightDir, 3.0) * causticBand;
+          vec3 causticCol = mix(vec3(1.0, 0.92, 0.78), u_accent, 0.60);
+          orbCol += causticCol * causticCore * (0.68 + u_dragEnergy * 0.24 + max(0.0, stretch) * 1.5);
+
+          float edgeRimDark = smoothstep(0.93, 0.985, r) * (1.0 - smoothstep(0.985, 1.0, r));
+          orbCol *= (1.0 - edgeRimDark * 0.28);
+
+          float edgeAlpha = smoothstep(R, R - 0.016, dist);
+          vec3 finalCol = mix(grayWorld, orbCol, edgeAlpha);
+
+          gl_FragColor = vec4(finalCol, 1.0);
+        }
+      `;
+
+      function compileShader(type, src) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+          throw new Error(gl.getShaderInfoLog(s));
+        }
+        return s;
+      }
+
+      let program = null;
+      let glTex = null;
+      let uniforms = {};
+
+      if (gl) {
+        const vs = compileShader(gl.VERTEX_SHADER, VS_SRC);
+        const fs = compileShader(gl.FRAGMENT_SHADER, FS_SRC);
+        program = gl.createProgram();
+        gl.attachShader(program, vs);
+        gl.attachShader(program, fs);
+        gl.linkProgram(program);
+        gl.useProgram(program);
+
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(program, "a_pos");
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+        glTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, glTex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+        uniforms = {
+          u_tex: gl.getUniformLocation(program, "u_tex"),
+          u_res: gl.getUniformLocation(program, "u_res"),
+          u_orbX: gl.getUniformLocation(program, "u_orbX"),
+          u_orbRadius: gl.getUniformLocation(program, "u_orbRadius"),
+          u_lensZoom: gl.getUniformLocation(program, "u_lensZoom"),
+          u_mutedTint: gl.getUniformLocation(program, "u_mutedTint"),
+          u_accent: gl.getUniformLocation(program, "u_accent"),
+          u_time: gl.getUniformLocation(program, "u_time"),
+          u_stretch: gl.getUniformLocation(program, "u_stretch"),
+          u_dragDir: gl.getUniformLocation(program, "u_dragDir"),
+          u_dragEnergy: gl.getUniformLocation(program, "u_dragEnergy"),
+          u_orbVis: gl.getUniformLocation(program, "u_orbVis")
+        };
+      }
+
+      function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+      class ProceduralAudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.enabled = false;
+          this.masterGain = null;
+          this.musicBus = null;
+          this.lowpass = null;
+          this.reverbGain = null;
+          this.noiseBuf = null;
+          this.stepIndex = 0;
+          this.nextNoteTime = 0;
+          this.timerId = null;
+          this.currentT = 0;
+          this.lastTickBucket = -1;
+        }
+
+        init() {
+          if (this.ctx) return;
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          this.ctx = new AC();
+
+          const comp = this.ctx.createDynamicsCompressor();
+          comp.threshold.value = -14;
+          comp.knee.value = 18;
+          comp.ratio.value = 3.5;
+
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = 0;
+
+          this.lowpass = this.ctx.createBiquadFilter();
+          this.lowpass.type = "lowpass";
+          this.lowpass.frequency.value = 3800;
+          this.lowpass.Q.value = 0.5;
+
+          this.musicBus = this.ctx.createGain();
+          this.musicBus.gain.value = 0.62;
+
+          const sr = this.ctx.sampleRate;
+          const irLen = Math.floor(sr * 1.9);
+          const ir = this.ctx.createBuffer(2, irLen, sr);
+          for (let ch = 0; ch < 2; ch++) {
+            const data = ir.getChannelData(ch);
+            for (let i = 0; i < irLen; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLen, 2.6) * 0.42;
+            }
+          }
+          const convolver = this.ctx.createConvolver();
+          convolver.buffer = ir;
+
+          this.reverbGain = this.ctx.createGain();
+          this.reverbGain.gain.value = 0.34;
+
+          const nLen = Math.floor(sr * 0.25);
+          this.noiseBuf = this.ctx.createBuffer(1, nLen, sr);
+          const nd = this.noiseBuf.getChannelData(0);
+          for (let i = 0; i < nLen; i++) nd[i] = Math.random() * 2 - 1;
+
+          this.musicBus.connect(this.lowpass);
+          this.lowpass.connect(comp);
+          this.lowpass.connect(convolver);
+          convolver.connect(this.reverbGain);
+          this.reverbGain.connect(comp);
+          comp.connect(this.masterGain);
+          this.masterGain.connect(this.ctx.destination);
+        }
+
+        setEnabled(flag) {
+          this.init();
+          if (!this.ctx) return false;
+          if (this.ctx.state === "suspended") this.ctx.resume();
+          this.enabled = flag;
+          const now = this.ctx.currentTime;
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setTargetAtTime(flag ? 0.78 : 0.0, now, 0.09);
+          if (flag && !this.timerId) {
+            this.nextNoteTime = now + 0.05;
+            this.startSequencer();
+          }
+          return this.enabled;
+        }
+
+        playRhodes(midi, time, dur, vol = 0.065) {
+          const freq = midiToFreq(midi);
+          const osc1 = this.ctx.createOscillator();
+          const osc2 = this.ctx.createOscillator();
+          const tine = this.ctx.createOscillator();
+          const flt = this.ctx.createBiquadFilter();
+          const g = this.ctx.createGain();
+          const tg = this.ctx.createGain();
+
+          osc1.type = "sine"; osc1.frequency.setValueAtTime(freq, time);
+          osc2.type = "triangle"; osc2.frequency.setValueAtTime(freq * 1.0025, time);
+          tine.type = "sine"; tine.frequency.setValueAtTime(freq * 3, time);
+
+          flt.type = "lowpass";
+          flt.frequency.setValueAtTime(Math.min(2600, freq * 5), time);
+          flt.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 1.8), time + dur);
+
+          g.gain.setValueAtTime(0.0001, time);
+          g.gain.linearRampToValueAtTime(vol, time + 0.018);
+          g.gain.exponentialRampToValueAtTime(vol * 0.45, time + dur * 0.45);
+          g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+          tg.gain.setValueAtTime(0.0001, time);
+          tg.gain.linearRampToValueAtTime(vol * 0.22, time + 0.006);
+          tg.gain.exponentialRampToValueAtTime(0.0001, time + 0.14);
+
+          osc1.connect(flt); osc2.connect(flt); flt.connect(g); g.connect(this.musicBus);
+          tine.connect(tg); tg.connect(this.musicBus);
+
+          osc1.start(time); osc2.start(time); tine.start(time);
+          osc1.stop(time + dur + 0.05); osc2.stop(time + dur + 0.05); tine.stop(time + 0.18);
+        }
+
+        playChord(midis, time, dur, vol = 0.05, strum = 0.022) {
+          midis.forEach((m, i) => this.playRhodes(m, time + i * strum, dur, vol));
+        }
+
+        playBell(midi, time, dur, vol = 0.055, overtone = 2) {
+          const freq = midiToFreq(midi);
+          const o1 = this.ctx.createOscillator();
+          const o2 = this.ctx.createOscillator();
+          const g1 = this.ctx.createGain();
+          const g2 = this.ctx.createGain();
+          o1.type = "sine"; o1.frequency.setValueAtTime(freq, time);
+          o2.type = "sine"; o2.frequency.setValueAtTime(freq * overtone, time);
+          g1.gain.setValueAtTime(0.0001, time);
+          g1.gain.linearRampToValueAtTime(vol, time + 0.008);
+          g1.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+          g2.gain.setValueAtTime(0.0001, time);
+          g2.gain.linearRampToValueAtTime(vol * 0.28, time + 0.005);
+          g2.gain.exponentialRampToValueAtTime(0.0001, time + dur * 0.35);
+          o1.connect(g1); g1.connect(this.musicBus);
+          o2.connect(g2); g2.connect(this.musicBus);
+          o1.start(time); o2.start(time);
+          o1.stop(time + dur + 0.05); o2.stop(time + dur * 0.4 + 0.05);
+        }
+
+        playBass(midi, time, dur, vol = 0.11) {
+          const freq = midiToFreq(midi);
+          const o = this.ctx.createOscillator();
+          const lp = this.ctx.createBiquadFilter();
+          const g = this.ctx.createGain();
+          o.type = "triangle"; o.frequency.setValueAtTime(freq, time);
+          lp.type = "lowpass"; lp.frequency.setValueAtTime(320, time);
+          g.gain.setValueAtTime(0.0001, time);
+          g.gain.linearRampToValueAtTime(vol, time + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+          o.connect(lp); lp.connect(g); g.connect(this.musicBus);
+          o.start(time); o.stop(time + dur + 0.05);
+        }
+
+        playPad(midis, time, dur, vol = 0.028) {
+          midis.forEach((m) => {
+            const freq = midiToFreq(m);
+            const o = this.ctx.createOscillator();
+            const lp = this.ctx.createBiquadFilter();
+            const g = this.ctx.createGain();
+            o.type = "triangle"; o.frequency.setValueAtTime(freq, time);
+            lp.type = "lowpass"; lp.frequency.setValueAtTime(950, time);
+            g.gain.setValueAtTime(0.0001, time);
+            g.gain.linearRampToValueAtTime(vol, time + Math.min(0.6, dur * 0.35));
+            g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+            o.connect(lp); lp.connect(g); g.connect(this.musicBus);
+            o.start(time); o.stop(time + dur + 0.05);
+          });
+        }
+
+        playDrum(kind, time, vol = 0.15) {
+          if (kind === "kick") {
+            const o = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            o.type = "sine";
+            o.frequency.setValueAtTime(108, time);
+            o.frequency.exponentialRampToValueAtTime(42, time + 0.13);
+            g.gain.setValueAtTime(vol, time);
+            g.gain.exponentialRampToValueAtTime(0.0008, time + 0.2);
+            o.connect(g); g.connect(this.musicBus);
+            o.start(time); o.stop(time + 0.22);
+          } else if (kind === "snare") {
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.noiseBuf;
+            const bp = this.ctx.createBiquadFilter();
+            bp.type = "bandpass"; bp.frequency.value = 1850; bp.Q.value = 0.9;
+            const g = this.ctx.createGain();
+            g.gain.setValueAtTime(vol * 0.42, time);
+            g.gain.exponentialRampToValueAtTime(0.0008, time + 0.11);
+            src.connect(bp); bp.connect(g); g.connect(this.musicBus);
+            src.start(time); src.stop(time + 0.13);
+          } else if (kind === "hat") {
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.noiseBuf;
+            const hp = this.ctx.createBiquadFilter();
+            hp.type = "highpass"; hp.frequency.value = 7400;
+            const g = this.ctx.createGain();
+            g.gain.setValueAtTime(vol * 0.24, time);
+            g.gain.exponentialRampToValueAtTime(0.0008, time + 0.045);
+            src.connect(hp); hp.connect(g); g.connect(this.musicBus);
+            src.start(time); src.stop(time + 0.055);
+          }
+        }
+
+        playSwitchClick() {
+          if (!this.ctx || !this.enabled) return;
+          const now = this.ctx.currentTime;
+          this.playBell(79, now, 0.09, 0.03, 2);
+        }
+
+        playOrbTick(t) {
+          if (!this.ctx || !this.enabled) return;
+          const bucket = Math.floor(t * 44);
+          if (bucket !== this.lastTickBucket) {
+            this.lastTickBucket = bucket;
+            const pent = [72, 74, 76, 79, 81, 84];
+            this.playBell(pent[bucket % pent.length], this.ctx.currentTime, 0.12, 0.022, 2);
+          }
+        }
+
+        updateTimeline(t) {
+          this.currentT = t;
+          if (!this.ctx || !this.enabled) return;
+          const now = this.ctx.currentTime;
+          let cutoff = 3800, rev = 0.30;
+          if (t >= 0.56 && t < 0.65) { cutoff = 2400; rev = 0.42; }
+          else if (t >= 0.65 && t < 0.80) { cutoff = 2200; rev = 0.40; }
+          else if (t >= 0.80 && t < 0.91) { cutoff = 1650; rev = 0.48; }
+          else if (t >= 0.91) { cutoff = 1250; rev = 0.56; }
+          this.lowpass.frequency.setTargetAtTime(cutoff, now, 0.22);
+          this.reverbGain.gain.setTargetAtTime(rev, now, 0.22);
+        }
+
+        scheduleStep(step, time) {
+          const beat = getStoryBeat(this.currentT);
+          const sc = beat.soundScene;
+          const bar = Math.floor(step / 8) % 4;
+          const s = step % 8;
+
+          if (sc === 0) {
+            const chords = [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60, 64], [48, 52, 55, 59]];
+            const bass = [41, 40, 38, 36];
+            const mel = [76, null, 79, 81, 79, null, 76, 74, 72, null, 74, 76, 79, null, 76, null, 74, null, 76, 79, 81, null, 79, 76, 74, null, 72, null, 76, null, null, null];
+            if (s === 0) { this.playChord(chords[bar], time, 2.3, 0.048, 0.028); this.playBass(bass[bar], time, 2.0, 0.085); }
+            if (s === 4) this.playRhodes(chords[bar][2] + 12, time, 0.9, 0.028);
+            const mn = mel[step % 32];
+            if (mn) this.playBell(mn, time, 0.75, 0.042, 3);
+          } else if (sc === 1) {
+            const chords = [[56, 60, 63, 67], [55, 58, 62, 65], [53, 56, 60, 63, 67], [58, 62, 65, 68]];
+            const bass = [44, 43, 41, 46];
+            const mel = [79, null, 75, 79, null, 82, 79, null, 77, null, 75, 74, null, 75, 77, null, 79, null, 75, 72, null, 75, 79, null, 77, null, 74, null, 75, null, null, null];
+            if (s === 0 || s === 5) this.playDrum("kick", time, 0.15);
+            if (s === 2 || s === 6) this.playDrum("snare", time, 0.10);
+            this.playDrum("hat", time, s % 2 === 0 ? 0.09 : 0.055);
+            if (s === 0 || s === 3) this.playChord(chords[bar], time, s === 0 ? 0.9 : 0.65, 0.046, 0.012);
+            if (s === 0 || s === 3 || s === 6) this.playBass(bass[bar] + (s === 6 ? 7 : 0), time, 0.42, 0.11);
+            const mn = mel[step % 32];
+            if (mn) this.playRhodes(mn, time, 0.42, 0.042);
+          } else if (sc === 2) {
+            const chords = [[50, 53, 57, 60, 64], [55, 59, 62, 65, 69], [48, 52, 55, 59, 62], [57, 60, 64, 67, 71]];
+            const bass = [38, 43, 36, 45];
+            const mel = [null, null, 76, null, 74, null, 72, null, null, null, 74, null, 76, 79, null, null, null, null, 76, null, 74, null, 71, null, null, null, 72, null, 76, null, null, null];
+            if (s === 0 || s === 5) this.playDrum("kick", time, 0.13);
+            if (s === 4) this.playDrum("snare", time, 0.095);
+            if (s % 2 === 1) this.playDrum("hat", time, 0.065);
+            if (s === 0) { this.playChord(chords[bar], time, 2.5, 0.044, 0.032); this.playBass(bass[bar], time, 1.9, 0.095); }
+            const mn = mel[step % 32];
+            if (mn) this.playRhodes(mn, time, 0.85, 0.038);
+          } else if (sc === 3) {
+            const chords = [[53, 57, 60, 64], [52, 56, 59, 62], [57, 60, 64, 67], [50, 53, 57, 60]];
+            const bass = [41, 40, 45, 38];
+            const mel = [76, null, null, 74, 72, null, null, null, 71, null, null, 74, 76, null, null, null, 81, null, null, 79, 76, null, null, null, 74, null, 72, null, 69, null, null, null];
+            if (s === 0) {
+              this.playChord(chords[bar], time, 2.8, 0.044, 0.038);
+              this.playPad(chords[bar], time, 3.0, 0.022);
+              this.playBass(bass[bar], time, 2.6, 0.08);
+            }
+            const mn = mel[step % 32];
+            if (mn) this.playRhodes(mn, time, 1.1, 0.038);
+          } else if (sc === 4) {
+            const chords = [[56, 60, 63, 67], [53, 56, 60, 63], [48, 51, 55, 58, 62], [55, 58, 62, 65]];
+            const bass = [44, 41, 36, 43];
+            const arp = [0, 2, 3, 1, 2, 3, 1, 0];
+            if (s === 0) { this.playDrum("kick", time, 0.12); this.playBass(bass[bar], time, 2.1, 0.10); this.playPad(chords[bar], time, 2.4, 0.02); }
+            if (s === 4) this.playDrum("snare", time, 0.06);
+            const ch = chords[bar];
+            this.playBell(ch[arp[s] % ch.length] + 12, time, 0.55, 0.028, 2);
+          } else if (sc === 5) {
+            const chords = [[53, 57, 60, 64, 67], [52, 55, 59, 62], [57, 60, 64, 67], [48, 52, 55, 59]];
+            const bass = [41, 40, 45, 36];
+            const mel = [76, null, 74, null, 72, null, null, null, 71, null, 72, null, 74, null, null, null, 76, null, 79, null, 76, null, 74, null, 72, null, null, null, null, null, null, null];
+            if (s === 0) { this.playChord(chords[bar], time, 3.0, 0.042, 0.045); this.playBass(bass[bar], time, 2.6, 0.07); }
+            const mn = mel[step % 32];
+            if (mn) this.playRhodes(mn, time, 1.3, 0.036);
+          } else {
+            const chords = [[60, 64, 67, 71, 74], [57, 60, 64, 67, 71], [53, 57, 60, 64, 67], [55, 59, 62, 64]];
+            const mel = [84, null, 79, null, 76, null, 79, null, 83, null, 79, null, 76, null, null, null, 81, null, 76, null, 72, null, 76, null, 79, null, 74, null, null, null, null, null];
+            if (s === 0) this.playPad(chords[bar].slice(0, 3), time, 3.6, 0.018);
+            const mn = mel[step % 32];
+            if (mn) this.playBell(mn, time, 1.6, 0.038, 3);
+          }
+        }
+
+        getStepDuration() {
+          const sc = getStoryBeat(this.currentT).soundScene;
+          const bpms = [84, 104, 78, 70, 88, 68, 62];
+          const bpm = bpms[sc] || 84;
+          return 60 / bpm / 2;
+        }
+
+        startSequencer() {
+          this.timerId = setInterval(() => {
+            if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+            const lookahead = 0.14;
+            if (this.nextNoteTime < this.ctx.currentTime - 0.1) {
+              this.nextNoteTime = this.ctx.currentTime + 0.03;
+            }
+            while (this.nextNoteTime < this.ctx.currentTime + lookahead) {
+              this.scheduleStep(this.stepIndex, this.nextNoteTime);
+              this.nextNoteTime += this.getStepDuration();
+              this.stepIndex++;
+            }
+          }, 40);
+        }
+      }
+
+      const audio = new ProceduralAudioEngine();
+
+      const dom = {
+        viewport: document.getElementById("capsuleViewport"),
+        orbTimeTag: document.getElementById("orbTimeTag"),
+        timeDisplay: document.getElementById("timeDisplay"),
+        storyCaption: document.getElementById("storyCaption"),
+        audioDisplay: document.getElementById("audioDisplay"),
+        eqBars: document.getElementById("eqBars"),
+        soundToggleBtn: document.getElementById("soundToggleBtn"),
+        loopToggleBtn: document.getElementById("loopToggleBtn"),
+        viewModeBtn: document.getElementById("viewModeBtn"),
+        resetBtn: document.getElementById("resetBtn"),
+        anchors: [...document.querySelectorAll(".anchor-btn")]
+      };
+
+      const state = {
+        t: 0.02,
+        targetT: 0.02,
+        velT: 0,
+        stretch: 0,
+        stretchVel: 0,
+        dragDir: 0,
+        dragEnergy: 0,
+        isDragging: false,
+        isLooping: true,
+        isFullScene: false,
+        lastSceneIdx: 0,
+        sceneFade: 1,
+        velocityPx: 0,
+        lastPerf: performance.now(),
+        soundAutoAttempted: false
+      };
+
+      const LOOP_DURATION_SEC = 42;
+
+      function tToOrbX(t) {
+        const wrapped = ((t % 1) + 1) % 1;
+        return wrapped + 0.085 * Math.sin(wrapped * Math.PI * 2);
+      }
+
+      function orbXToT(targetX) {
+        let t = Math.max(0, Math.min(1, targetX));
+        for (let i = 0; i < 5; i++) {
+          const f = t + 0.085 * Math.sin(t * Math.PI * 2) - targetX;
+          const df = 1 + 0.085 * Math.PI * 2 * Math.cos(t * Math.PI * 2);
+          t -= f / df;
+        }
+        return Math.max(0, Math.min(1, t));
+      }
+
+      function tryUnlockSoundOnce() {
+        if (!state.soundAutoAttempted) {
+          state.soundAutoAttempted = true;
+          audio.setEnabled(true);
+          syncSoundButtonUI();
+        }
+      }
+
+      function syncSoundButtonUI() {
+        dom.soundToggleBtn.classList.toggle("is-on", audio.enabled);
+        dom.eqBars.classList.toggle("is-playing", audio.enabled);
+        const beat = getStoryBeat(state.t);
+        dom.audioDisplay.textContent = audio.enabled ? beat.audio : "点击开启配乐";
+      }
+
+      function syncLoopButtonUI() {
+        dom.loopToggleBtn.classList.toggle("is-active", state.isLooping);
+        dom.loopToggleBtn.textContent = state.isLooping ? "暂停" : "播放";
+      }
+
+      function syncViewModeUI() {
+        dom.viewModeBtn.classList.toggle("is-active", state.isFullScene);
+        dom.viewModeBtn.textContent = state.isFullScene ? "长卷" : "全景";
+      }
+
+      function pointerXToT(clientX) {
+        const rect = dom.viewport.getBoundingClientRect();
+        const xNorm = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+        return orbXToT(xNorm);
+      }
+
+      dom.viewport.addEventListener("pointerdown", (e) => {
+        tryUnlockSoundOnce();
+        state.isDragging = true;
+        dom.viewport.classList.add("is-dragging");
+        dom.viewport.setPointerCapture(e.pointerId);
+        state.stretchVel -= 1.35;
+        const nextT = pointerXToT(e.clientX);
+        state.targetT = nextT;
+        audio.playOrbTick(nextT);
+      });
+
+      dom.viewport.addEventListener("pointermove", (e) => {
+        if (!state.isDragging) return;
+        const nextT = pointerXToT(e.clientX);
+        state.targetT = nextT;
+        audio.playOrbTick(nextT);
+      });
+
+      function endDrag(e) {
+        if (!state.isDragging) return;
+        state.isDragging = false;
+        dom.viewport.classList.remove("is-dragging");
+        state.targetT = Math.max(0, Math.min(1, state.t + state.velT * 0.085));
+        state.stretchVel -= 0.9;
+        if (e && e.pointerId !== undefined) {
+          try { dom.viewport.releasePointerCapture(e.pointerId); } catch (_) {}
+        }
+      }
+
+      dom.viewport.addEventListener("pointerup", endDrag);
+      dom.viewport.addEventListener("pointercancel", endDrag);
+
+      dom.anchors.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          tryUnlockSoundOnce();
+          audio.playSwitchClick();
+          state.targetT = parseFloat(btn.dataset.t);
+        });
+      });
+
+      dom.soundToggleBtn.addEventListener("click", () => {
+        state.soundAutoAttempted = true;
+        audio.setEnabled(!audio.enabled);
+        if (audio.enabled) audio.playSwitchClick();
+        syncSoundButtonUI();
+      });
+
+      dom.loopToggleBtn.addEventListener("click", () => {
+        tryUnlockSoundOnce();
+        audio.playSwitchClick();
+        state.isLooping = !state.isLooping;
+        syncLoopButtonUI();
+      });
+
+      dom.viewModeBtn.addEventListener("click", () => {
+        tryUnlockSoundOnce();
+        audio.playSwitchClick();
+        state.isFullScene = !state.isFullScene;
+        state.lastSceneIdx = getActiveSceneIndex(state.t);
+        state.sceneFade = 1;
+        syncViewModeUI();
+      });
+
+      dom.resetBtn.addEventListener("click", () => {
+        tryUnlockSoundOnce();
+        audio.playSwitchClick();
+        state.targetT = 0.02;
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "ArrowRight") {
+          e.preventDefault(); tryUnlockSoundOnce();
+          state.targetT = Math.min(1, state.targetT + 0.025);
+          audio.playOrbTick(state.targetT);
+        } else if (e.code === "ArrowLeft") {
+          e.preventDefault(); tryUnlockSoundOnce();
+          state.targetT = Math.max(0, state.targetT - 0.025);
+          audio.playOrbTick(state.targetT);
+        } else if (e.code === "Space" && document.activeElement?.tagName !== "BUTTON") {
+          e.preventDefault(); tryUnlockSoundOnce();
+          state.isLooping = !state.isLooping;
+          audio.playSwitchClick();
+          syncLoopButtonUI();
+        } else if (e.key === "m" || e.key === "M") {
+          state.soundAutoAttempted = true;
+          audio.setEnabled(!audio.enabled);
+          syncSoundButtonUI();
+        }
+      });
+
+      let lastAppliedSecond = -1;
+      let lastCaption = "";
+      function updateUI(t, velPx, orbNormX, timeSec) {
+        const theme = sampleTheme(t);
+        const rootStyle = document.documentElement.style;
+        rootStyle.setProperty("--bg-page", `rgb(${theme.bg.map(Math.round).join(",")})`);
+        rootStyle.setProperty("--text-primary", `rgb(${theme.ink.map(Math.round).join(",")})`);
+        rootStyle.setProperty("--text-secondary", `rgb(${theme.sec.map(Math.round).join(",")})`);
+        rootStyle.setProperty("--accent", `rgb(${theme.acc.map(Math.round).join(",")})`);
+
+        const isDark = (theme.bg[0] * 0.299 + theme.bg[1] * 0.587 + theme.bg[2] * 0.114) < 135;
+        rootStyle.setProperty("--text-muted", isDark ? "rgba(232, 236, 248, 0.44)" : "rgba(28, 30, 36, 0.42)");
+        rootStyle.setProperty("--hairline", isDark ? "rgba(255, 255, 255, 0.11)" : "rgba(28, 30, 36, 0.11)");
+        rootStyle.setProperty("--chassis-bg", isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(28, 30, 36, 0.05)");
+        rootStyle.setProperty("--chassis-border", isDark ? "rgba(255, 255, 255, 0.10)" : "rgba(28, 30, 36, 0.09)");
+        rootStyle.setProperty("--chassis-shadow", isDark
+          ? "0 22px 44px -22px rgba(0, 0, 0, 0.65)"
+          : "0 18px 38px -22px rgba(18, 20, 26, 0.24)");
+
+        const zoom = 1.16 + Math.min(0.14, velPx * 0.00028);
+        dom.orbTimeTag.style.left = `${(orbNormX * 100).toFixed(2)}%`;
+
+        const mins = tToMinutes(t);
+        const timeStr = formatTime(mins);
+        dom.orbTimeTag.textContent = timeStr;
+        dom.timeDisplay.textContent = timeStr;
+        dom.viewport.setAttribute("aria-valuenow", String(Math.round(mins)));
+
+        const beat = getStoryBeat(t);
+        const nextCaption = `${beat.scene} · ${beat.story}`;
+        if (lastCaption !== nextCaption) {
+          lastCaption = nextCaption;
+          dom.storyCaption.textContent = nextCaption;
+          if (audio.enabled) dom.audioDisplay.textContent = beat.audio;
+        }
+
+        let activeIdx = 0;
+        if (t >= 0.799) activeIdx = 4;
+        else if (t >= 0.649) activeIdx = 3;
+        else if (t >= 0.359) activeIdx = 2;
+        else if (t >= 0.179) activeIdx = 1;
+        dom.anchors.forEach((btn, idx) => btn.classList.toggle("is-active", idx === activeIdx));
+
+        const secBucket = Math.floor(timeSec * 10);
+        if (secBucket !== lastAppliedSecond) {
+          lastAppliedSecond = secBucket;
+          const bars = dom.eqBars.children;
+          for (let i = 0; i < bars.length; i++) {
+            const h = audio.enabled ? (3 + Math.round((Math.sin(timeSec * 6.5 + i * 2.1) * 0.5 + 0.5) * 9)) : 3;
+            bars[i].style.height = `${h}px`;
+          }
+        }
+        return { theme, zoom };
+      }
+
+      function tick(nowPerf) {
+        const dt = Math.min(0.04, Math.max(0.001, (nowPerf - state.lastPerf) / 1000));
+        state.lastPerf = nowPerf;
+        const timeSec = nowPerf / 1000;
+
+        const rect = dom.viewport.getBoundingClientRect();
+        const usableTrackPx = Math.max(100, rect.width - rect.height);
+
+        if (!state.isDragging && state.isLooping) {
+          state.targetT += dt / LOOP_DURATION_SEC;
+          if (state.targetT > 1.0) {
+            state.targetT -= 1.0;
+            state.t = state.targetT;
+            state.velT = 0;
+          }
+        }
+
+        const stiffness = state.isDragging ? 210 : 88;
+        const damping = state.isDragging ? 20.5 : 14.2;
+        const force = (state.targetT - state.t) * stiffness;
+        state.velT += (force - state.velT * damping) * dt;
+        state.t += state.velT * dt;
+        if (state.t < 0) { state.t = 0; state.velT *= -0.25; }
+        if (state.t > 1) { state.t = 1; state.velT *= -0.25; }
+
+        const signedVelPx = state.velT * usableTrackPx;
+        const absVelPx = Math.abs(signedVelPx);
+        state.velocityPx = state.velocityPx * Math.pow(0.04, dt) + absVelPx * (1 - Math.pow(0.04, dt));
+
+        const targetStretch = Math.min(0.20, Math.pow(absVelPx / 620, 0.85) * 0.19);
+        const stretchForce = (targetStretch - state.stretch) * 260;
+        state.stretchVel += (stretchForce - state.stretchVel * 14.5) * dt;
+        state.stretch += state.stretchVel * dt;
+
+        const targetDir = Math.max(-1, Math.min(1, signedVelPx / 340));
+        state.dragDir += (targetDir - state.dragDir) * Math.min(1, dt * 14);
+
+        const targetEnergy = state.isDragging ? 1.0 : Math.min(0.65, absVelPx / 480);
+        state.dragEnergy += (targetEnergy - state.dragEnergy) * Math.min(1, dt * 11);
+
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const targetW = Math.max(200, Math.round(rect.width * dpr));
+        const targetH = Math.max(60, Math.round(rect.height * dpr));
+        if (glCanvas.width !== targetW || glCanvas.height !== targetH) {
+          glCanvas.width = targetW;
+          glCanvas.height = targetH;
+        }
+
+        const orbX = tToOrbX(state.t);
+        const { theme, zoom } = updateUI(state.t, state.velocityPx, orbX, timeSec);
+        const tagTilt = (state.dragDir * 4.5).toFixed(2);
+        const tagScale = (1 + state.dragEnergy * 0.08).toFixed(3);
+        const tagEdgeFade = smoothstep01(Math.min(orbX, 1 - orbX) / 0.075);
+        dom.orbTimeTag.style.transform = `translateX(-50%) scale(${tagScale}) rotate(${tagTilt}deg)`;
+        dom.orbTimeTag.style.opacity = tagEdgeFade.toFixed(3);
+
+        audio.updateTimeline(state.t);
+        if (state.isFullScene) {
+          renderPixelFullScene(state.t, timeSec, dt);
+        } else {
+          renderPixelWorld(state.t, timeSec);
+        }
+
+        if (gl && program) {
+          gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, glTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, offCanvas);
+
+          gl.uniform1i(uniforms.u_tex, 0);
+          gl.uniform2f(uniforms.u_res, glCanvas.width, glCanvas.height);
+          gl.uniform1f(uniforms.u_orbX, orbX);
+          gl.uniform1f(uniforms.u_orbRadius, 0.448);
+          gl.uniform1f(uniforms.u_lensZoom, zoom + state.dragEnergy * 0.04);
+          gl.uniform3f(uniforms.u_mutedTint, theme.muted[0] / 255, theme.muted[1] / 255, theme.muted[2] / 255);
+          gl.uniform3f(uniforms.u_accent, theme.acc[0] / 255, theme.acc[1] / 255, theme.acc[2] / 255);
+          gl.uniform1f(uniforms.u_time, timeSec);
+          gl.uniform1f(uniforms.u_stretch, state.stretch);
+          gl.uniform1f(uniforms.u_dragDir, state.dragDir);
+          gl.uniform1f(uniforms.u_dragEnergy, state.dragEnergy);
+
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+
+        requestAnimationFrame(tick);
+      }
+
+      syncSoundButtonUI();
+      syncLoopButtonUI();
+      syncViewModeUI();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
